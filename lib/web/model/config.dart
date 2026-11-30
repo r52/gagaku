@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:gagaku/model/model.dart';
+import 'package:gagaku/model/singleton_row.dart';
 import 'package:gagaku/objectbox.g.dart' show ExtensionStateDB_;
 import 'package:objectbox/objectbox.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -34,27 +35,23 @@ abstract class ExtensionConfig with _$ExtensionConfig {
       _$ExtensionConfigFromJson(json);
 }
 
+// keepAlive: the keepAlive WebUpdateFeedController reads it through
+// updateFeedCategoriesProvider (only_use_keep_alive_inside_keep_alive).
 @Riverpod(keepAlive: true)
 class WebConfig extends _$WebConfig {
-  ExtensionConfig _fetch() {
-    final box = GagakuData().store.box<ExtensionConfig>();
-    final query = box.query().build();
-
-    ExtensionConfig? cfg;
-    cfg = query.findUnique();
-    query.close();
-
-    if (cfg == null) {
-      cfg = ExtensionConfig();
-      box.put(cfg);
-    }
-
-    return cfg;
-  }
+  Box<ExtensionConfig> get _box => GagakuData().store.box<ExtensionConfig>();
 
   @override
   ExtensionConfig build() {
-    return _fetch();
+    final cfg = loadSingletonRow(_box, ExtensionConfig.new);
+
+    watchSingletonRow(ref, _box, (row) {
+      if (!jsonEquals(row.toJson(), state.toJson())) {
+        state = row;
+      }
+    });
+
+    return cfg;
   }
 
   ExtensionConfig saveWith({
@@ -76,32 +73,16 @@ class WebConfig extends _$WebConfig {
       update = update.copyWith(pauseTrackerUpdates: pauseTrackerUpdates);
     }
 
-    state = update;
-
-    final box = GagakuData().store.box<ExtensionConfig>();
-    box.put(update);
-
-    return update;
+    return save(update);
   }
 
   ExtensionConfig save(ExtensionConfig update) {
-    final box = GagakuData().store.box<ExtensionConfig>();
-
     if (update.dbid == 0) {
-      final query = box.query().build();
-      final cfg = query.findUnique();
-      query.close();
-
-      if (cfg != null) {
-        update.dbid = cfg.dbid;
-      }
+      update.dbid = state.dbid;
     }
 
-    state = update;
-
-    box.put(update);
-
-    return update;
+    _box.put(update);
+    return state = update;
   }
 }
 

@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:gagaku/model/model.dart';
+import 'package:gagaku/model/singleton_row.dart';
 import 'package:objectbox/objectbox.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:gagaku/mangadex/model/types.dart';
@@ -84,44 +85,27 @@ class MangaDexConfig with _$MangaDexConfig {
 
 @riverpod
 class MdConfig extends _$MdConfig {
-  MangaDexConfig _fetch() {
-    final box = GagakuData().store.box<MangaDexConfig>();
-    final query = box.query().build();
+  Box<MangaDexConfig> get _box => GagakuData().store.box<MangaDexConfig>();
 
-    MangaDexConfig? cfg;
-    cfg = query.findUnique();
-    query.close();
+  @override
+  MangaDexConfig build() {
+    final cfg = loadSingletonRow(_box, MangaDexConfig.new);
 
-    if (cfg == null) {
-      cfg = MangaDexConfig();
-      box.put(cfg);
-    }
+    watchSingletonRow(ref, _box, (row) {
+      if (!jsonEquals(row.toJson(), state.toJson())) {
+        state = row;
+      }
+    });
 
     return cfg;
   }
 
-  @override
-  MangaDexConfig build() {
-    return _fetch();
-  }
-
   MangaDexConfig save(MangaDexConfig update) {
-    final box = GagakuData().store.box<MangaDexConfig>();
-
     if (update.dbid == 0) {
-      final query = box.query().build();
-      final cfg = query.findUnique();
-      query.close();
-
-      if (cfg != null) {
-        update.dbid = cfg.dbid;
-      }
+      update.dbid = state.dbid;
     }
 
-    state = update;
-
-    box.put(update);
-
-    return update;
+    _box.put(update);
+    return state = update;
   }
 }

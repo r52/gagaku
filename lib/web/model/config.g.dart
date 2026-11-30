@@ -63,7 +63,7 @@ final class WebConfigProvider
   }
 }
 
-String _$webConfigHash() => r'54254156d9f974cb5e1c924d7f18afbefe21fd5a';
+String _$webConfigHash() => r'f5debfc28b1864caa510820f2d008dca4f1630a0';
 
 abstract class _$WebConfig extends $Notifier<ExtensionConfig> {
   ExtensionConfig build();

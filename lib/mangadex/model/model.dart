@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:collection/collection.dart' show ListEquality;
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:fresh_dio/fresh_dio.dart';
@@ -15,6 +16,7 @@ import 'package:gagaku/mangadex/model/cache.dart';
 import 'package:gagaku/mangadex/model/config.dart';
 import 'package:gagaku/mangadex/model/types.dart';
 import 'package:gagaku/model/model.dart';
+import 'package:gagaku/model/singleton_row.dart';
 import 'package:gagaku/util/riverpod.dart';
 import 'package:gagaku/util/util.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';

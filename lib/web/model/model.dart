@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gagaku/log.dart';
 import 'package:gagaku/model/cache.dart';
 import 'package:gagaku/model/model.dart';
+import 'package:gagaku/model/singleton_row.dart';
 import 'package:gagaku/objectbox.g.dart';
 import 'package:gagaku/routes.dart';
 import 'package:gagaku/util/exception.dart';
@@ -556,25 +557,17 @@ class WebHistoryManager {
 
 @Riverpod(keepAlive: true)
 class WebReadMarkers extends _$WebReadMarkers {
-  Future<ReadMarkersDB> _fetch() async {
+  @override
+  FutureOr<ReadMarkersDB> build() {
     final box = GagakuData().store.box<ReadMarkersDB>();
-    final query = box.query().build();
+    final db = loadSingletonRow(box, ReadMarkersDB.new);
 
-    ReadMarkersDB? db;
-    db = query.findUnique();
-    query.close();
-
-    if (db == null) {
-      db = ReadMarkersDB();
-      box.put(db);
-    }
+    // Adopts every stored row, including echoes of this notifier's own writes.
+    // Comparing would mean encoding the whole marker map twice per event, and
+    // read-marker selectors only rebuild when their result changes.
+    watchSingletonRow(ref, box, (row) => state = AsyncData(row));
 
     return db;
-  }
-
-  @override
-  FutureOr<ReadMarkersDB> build() async {
-    return _fetch();
   }
 
   Future<ReadMarkersDB> clear() async {

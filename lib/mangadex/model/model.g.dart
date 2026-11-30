@@ -696,7 +696,7 @@ final class MangaDexHistoryProvider
   MangaDexHistory create() => MangaDexHistory();
 }
 
-String _$mangaDexHistoryHash() => r'f53a33c95e663c7c440b47c01f3c74036b08630c';
+String _$mangaDexHistoryHash() => r'6aba5f8b7bfb820b8fefc76131f990bc8298c00b';
 
 abstract class _$MangaDexHistory extends $AsyncNotifier<Queue<Chapter>> {
   FutureOr<Queue<Chapter>> build();

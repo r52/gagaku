@@ -96,7 +96,7 @@ final class MdConfigProvider
   }
 }
 
-String _$mdConfigHash() => r'5bee396207d67c8d8ec0aab2f512bbe7dcad3c78';
+String _$mdConfigHash() => r'1eafc441b46f0b719ee5160798b560cb4b81fde0';
 
 abstract class _$MdConfig extends $Notifier<MangaDexConfig> {
   MangaDexConfig build();

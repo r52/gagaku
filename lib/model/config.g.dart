@@ -102,7 +102,7 @@ final class GagakuSettingsProvider
   }
 }
 
-String _$gagakuSettingsHash() => r'96625ca037bbe36bbc09bec40472ead5f1b393d8';
+String _$gagakuSettingsHash() => r'0d1cb2bf0bcf5e2d593c72ac3ed7d96540203b49';
 
 abstract class _$GagakuSettings extends $Notifier<GagakuConfig> {
   GagakuConfig build();
