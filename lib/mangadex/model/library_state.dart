@@ -36,7 +36,7 @@ class UserLibrary extends _$UserLibrary with AutoDisposeExpiryMix {
 
   /// Clears the list and refetch from the beginning
   Future<void> clear() async {
-    final api = ref.watch(mangadexProvider);
+    final api = ref.read(mangadexProvider);
     await api.invalidateAll('UserLibrary');
 
     ref.invalidateSelf();
@@ -68,7 +68,7 @@ class ReadingStatus extends _$ReadingStatus with AutoDisposeExpiryMix {
       throw StateError('User not logged in');
     }
 
-    final api = ref.watch(mangadexProvider);
+    final api = ref.read(mangadexProvider);
 
     MangaReadingStatus? resolved = status == MangaReadingStatus.remove
         ? null
@@ -117,7 +117,7 @@ class FollowingStatus extends _$FollowingStatus with AutoDisposeExpiryMix {
       throw StateError('User not logged in');
     }
 
-    final api = ref.watch(mangadexProvider);
+    final api = ref.read(mangadexProvider);
 
     bool success = await api.setMangaFollowing(manga, following);
     if (success) {

@@ -177,7 +177,7 @@ class UserLists extends _$UserLists
   @protected
   @override
   Future<List<CustomList>> fetchData(int offset) async {
-    final api = ref.watch(mangadexProvider);
+    final api = ref.read(mangadexProvider);
     final lists = await api.fetchUserList(
       feed: MangaDexFeeds.userLists,
       offset: offset,
@@ -232,7 +232,7 @@ class FollowedLists extends _$FollowedLists
   @protected
   @override
   Future<List<CustomList>> fetchData(int offset) async {
-    final api = ref.watch(mangadexProvider);
+    final api = ref.read(mangadexProvider);
     final lists = await api.fetchUserList(
       feed: MangaDexFeeds.followedLists,
       offset: offset,
@@ -282,7 +282,7 @@ Future<List<Manga>> getMangaListByPage(
 
   final range = list.toList().getRange(start, end);
 
-  final api = ref.watch(mangadexProvider);
+  final api = ref.read(mangadexProvider);
   final mangas = await api.fetchMangaById(
     limit: MangaDexEndpoints.searchLimit,
     ids: range,

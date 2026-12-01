@@ -45,10 +45,10 @@ void main() {
       model = container.read(
         Provider(
           (ref) => MangaDexModel(
-            ref,
             transport: transport,
             cache: cache,
-            authenticationCheck: () async => true,
+            loggedIn: () async => true,
+            settings: () => ref.read(mdConfigProvider),
           ),
         ),
       );
@@ -291,10 +291,10 @@ void main() {
       final unauthenticated = container.read(
         Provider(
           (ref) => MangaDexModel(
-            ref,
             transport: transport,
             cache: cache,
-            authenticationCheck: () async => false,
+            loggedIn: () async => false,
+            settings: () => ref.read(mdConfigProvider),
           ),
         ),
       );
@@ -310,10 +310,10 @@ void main() {
       final unauthenticated = container.read(
         Provider(
           (ref) => MangaDexModel(
-            ref,
             transport: transport,
             cache: cache,
-            authenticationCheck: () async => false,
+            loggedIn: () async => false,
+            settings: () => ref.read(mdConfigProvider),
           ),
         ),
       );
@@ -374,10 +374,10 @@ void main() {
       final dataSaverModel = dataSaverContainer.read(
         Provider(
           (ref) => MangaDexModel(
-            ref,
             transport: transport,
             cache: cache,
-            authenticationCheck: () async => true,
+            loggedIn: () async => true,
+            settings: () => ref.read(mdConfigProvider),
           ),
         ),
       );
@@ -476,10 +476,10 @@ void main() {
       final unauthenticated = container.read(
         Provider(
           (ref) => MangaDexModel(
-            ref,
             transport: transport,
             cache: cache,
-            authenticationCheck: () async => false,
+            loggedIn: () async => false,
+            settings: () => ref.read(mdConfigProvider),
           ),
         ),
       );
@@ -575,10 +575,10 @@ void main() {
       final unauthenticated = container.read(
         Provider(
           (ref) => MangaDexModel(
-            ref,
             transport: transport,
             cache: cache,
-            authenticationCheck: () async => false,
+            loggedIn: () async => false,
+            settings: () => ref.read(mdConfigProvider),
           ),
         ),
       );
@@ -710,10 +710,10 @@ void main() {
       final alternateModel = alternateContainer.read(
         Provider(
           (ref) => MangaDexModel(
-            ref,
             transport: transport,
             cache: cache,
-            authenticationCheck: () async => true,
+            loggedIn: () async => true,
+            settings: () => ref.read(mdConfigProvider),
           ),
         ),
       );
@@ -1033,10 +1033,10 @@ void main() {
       final unauthenticated = container.read(
         Provider(
           (ref) => MangaDexModel(
-            ref,
             transport: transport,
             cache: cache,
-            authenticationCheck: () async => false,
+            loggedIn: () async => false,
+            settings: () => ref.read(mdConfigProvider),
           ),
         ),
       );
@@ -1048,25 +1048,29 @@ void main() {
       expect(transport.requests, isEmpty);
     });
 
-    test('production construction retains its Dio stack', () {
-      final production = container.read(
-        Provider(
-          (ref) => MangaDexModel(
-            ref,
-            cache: cache,
-            tokenStorage: _MemoryTokenStorage(),
-          ),
-        ),
-      );
-      final dio = production.debugProductionDio;
+    test('the auth client carries the production Dio stack', () {
+      final dio = MangaDexAuth(tokenStorage: _MemoryTokenStorage()).client;
 
-      expect(dio, isNotNull);
-      expect(dio!.httpClientAdapter, isA<NativeAdapter>());
+      expect(dio.httpClientAdapter, isA<NativeAdapter>());
       expect(
         dio.interceptors.whereType<RateLimitingInterceptor>(),
         hasLength(1),
       );
       expect(dio.interceptors.whereType<Fresh<OIDAuthToken>>(), hasLength(1));
+    });
+
+    test('logout clears the token when the server logout fails', () async {
+      // No session credential and no stored client credentials, so the
+      // server request cannot be made.
+      final storage = _MemoryTokenStorage()
+        ..token = OIDAuthToken(accessToken: 'access', idToken: 'id');
+      final auth = MangaDexAuth(tokenStorage: storage);
+      expect(await auth.loggedIn(), isTrue);
+
+      await auth.logout();
+
+      expect(await auth.loggedIn(), isFalse);
+      expect(storage.token, isNull);
     });
   });
 }

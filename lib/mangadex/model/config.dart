@@ -83,7 +83,9 @@ class MangaDexConfig with _$MangaDexConfig {
   Map<String, Object?> toJson() => _$MangaDexConfigToJson(this);
 }
 
-@riverpod
+// keepAlive: the keepAlive mangadexProvider reads it on every request
+// (only_use_keep_alive_inside_keep_alive).
+@Riverpod(keepAlive: true)
 class MdConfig extends _$MdConfig {
   Box<MangaDexConfig> get _box => GagakuData().store.box<MangaDexConfig>();
 

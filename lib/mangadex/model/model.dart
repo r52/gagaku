@@ -31,6 +31,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:http/http.dart' as http;
 
 part 'model.g.dart';
+part 'auth.dart';
 part 'auth_state.dart';
 part 'batch_cache.dart';
 part 'chapter_state.dart';
@@ -147,6 +148,8 @@ class FeedInfo {
 }
 
 abstract interface class MangaDexTransport {
+  factory MangaDexTransport.dio(Dio dio) = _DioMangaDexTransport;
+
   Future<Response<dynamic>> getUri(Uri uri);
 
   Future<Response<dynamic>> postUri(Uri uri, {Object? data});
@@ -245,285 +248,38 @@ abstract class MangaDexFeeds {
   static const tags = FeedInfo('Tags', -1, MangaDexEndpoints.tag);
 }
 
-extension TokenHelper on TokenResponse {
-  bool get isValid => accessToken != null && refreshToken != null;
-}
-
-class MangaDexTokenStorage implements TokenStorage<OIDAuthToken> {
-  @override
-  Future<void> delete() async {
-    final storage = Hive.box(gagakuLocalBox);
-    await storage.delete('mangadex_tokens');
-  }
-
-  @override
-  Future<OIDAuthToken?> read() async {
-    final storage = Hive.box(gagakuLocalBox);
-
-    final tokenstr = storage.get('mangadex_tokens');
-    final token = tokenstr != null
-        ? MangaDexTokens.fromJson(json.decode(tokenstr))
-        : null;
-
-    if (token != null && token.accessToken != null) {
-      return OIDAuthToken(
-        accessToken: token.accessToken!,
-        refreshToken: token.refreshToken,
-        idToken: token.idToken,
-      );
-    }
-
-    return null;
-  }
-
-  @override
-  Future<void> write(OIDAuthToken token) async {
-    final storage = Hive.box(gagakuLocalBox);
-
-    final mtoken = MangaDexTokens.fromOIDAuthToken(token);
-    await storage.put('mangadex_tokens', json.encode(mtoken.toJson()));
-  }
-}
-
 @Riverpod(keepAlive: true)
 MangaDexModel mangadex(Ref ref) {
-  return MangaDexModel(ref);
+  final auth = ref.watch(mangadexAuthProvider);
+
+  return MangaDexModel(
+    transport: MangaDexTransport.dio(auth.client),
+    loggedIn: auth.loggedIn,
+    cache: ref.watch(cacheProvider),
+    settings: () => ref.read(mdConfigProvider),
+  );
 }
 
+/// The MangaDex API: endpoints, response caching, and error mapping.
+/// Login state lives in [MangaDexAuth].
 class MangaDexModel {
-  MangaDexModel(
-    this.ref, {
-    MangaDexTransport? transport,
+  MangaDexModel({
+    required this._transport,
+    required this._loggedIn,
+    required this._cache,
+    required this._settings,
     MangaDexTransport? externalTransport,
-    CacheManager? cache,
-    this._authenticationCheck,
-    TokenStorage<OIDAuthToken>? tokenStorage,
-  }) : _cache = cache ?? ref.read(cacheProvider) {
-    if (transport != null) {
-      _transport = transport;
-    } else {
-      final dio =
-          Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 5),
-                receiveTimeout: const Duration(seconds: 5),
-                validateStatus: (status) => true,
-              ),
-            )
-            ..httpClientAdapter = NativeAdapter(
-              createCronetEngine: () => createCronetEngine(getUserAgent(true)),
-            )
-            ..interceptors.add(RateLimitingInterceptor());
+  }) : _externalTransport = externalTransport ?? MangaDexTransport.dio(Dio());
 
-      _fresh = Fresh.oAuth2<OIDAuthToken>(
-        httpClient: dio.clone(),
-        tokenStorage: tokenStorage ?? MangaDexTokenStorage(),
-        refreshToken: (token, httpClient) => refreshToken(token),
-        shouldRefreshBeforeRequest: (requestOptions, token) {
-          if (token == null) {
-            return false;
-          }
-
-          final expiresAt = token.expiresAt;
-          if (expiresAt == null) {
-            // Freshly read tokens needs to be refreshed
-            return true;
-          }
-
-          return expiresAt.difference(DateTime.now()).inSeconds < 30;
-        },
-      );
-
-      dio.interceptors.add(_fresh!);
-      _transport = _DioMangaDexTransport(dio);
-    }
-
-    _externalTransport =
-        externalTransport ?? transport ?? _DioMangaDexTransport(Dio());
-  }
-
-  final Ref ref;
+  final MangaDexTransport _transport;
+  final MangaDexTransport _externalTransport;
+  final Future<bool> Function() _loggedIn;
   final CacheManager _cache;
-  final Future<bool> Function()? _authenticationCheck;
 
-  late final MangaDexTransport _transport;
-  late final MangaDexTransport _externalTransport;
+  /// Reads the current settings at call time.
+  final MangaDexConfig Function() _settings;
 
-  OIDAuthToken? _token;
-  Credential? _credential;
-
-  Fresh<OIDAuthToken>? _fresh;
-
-  @visibleForTesting
-  Dio? get debugProductionDio => switch (_transport) {
-    _DioMangaDexTransport(:final dio) => dio,
-    _ => null,
-  };
-
-  Stream<AuthenticationStatus> get authenticationStatus {
-    final fresh = _fresh;
-    if (fresh != null) {
-      return fresh.authenticationStatus;
-    }
-
-    final authenticationCheck = _authenticationCheck;
-    if (authenticationCheck != null) {
-      return Stream.fromFuture(authenticationCheck()).map(
-        (authenticated) => authenticated
-            ? AuthenticationStatus.authenticated
-            : AuthenticationStatus.unauthenticated,
-      );
-    }
-
-    throw StateError(
-      'An authentication check is required with an injected transport.',
-    );
-  }
-
-  Future<bool> loggedIn() async {
-    final authenticationCheck = _authenticationCheck;
-    if (authenticationCheck != null) {
-      return authenticationCheck();
-    }
-
-    final status = await authenticationStatus.firstWhere(
-      (status) => status != AuthenticationStatus.initial,
-    );
-    return status == AuthenticationStatus.authenticated;
-  }
-
-  Future<OIDAuthToken> refreshToken(OIDAuthToken? token) async {
-    // Clear old data
-    _token = null;
-
-    final storage = Hive.box(gagakuLocalBox);
-
-    if (token != null) {
-      final tt = token.tokenType;
-      final rt = token.refreshToken;
-      final it = token.idToken;
-
-      final creds = MangaDexCredentials.fromJson(
-        json.decode(storage.get('mangadex_credentials')),
-      );
-      final clientId = creds.clientId;
-      final clientSecret = creds.clientSecret;
-
-      final issuer =
-          _credential?.client.issuer ??
-          await Issuer.discover(MangaDexEndpoints.provider);
-      final client =
-          _credential?.client ??
-          Client(issuer, clientId, clientSecret: clientSecret);
-
-      final credential =
-          _credential ??
-          client.createCredential(
-            accessToken: null, // force use refresh to get new token
-            tokenType: tt,
-            refreshToken: rt,
-            idToken: it,
-          );
-
-      try {
-        credential.validateToken(validateClaims: true, validateExpiry: true);
-        final tokenresp = await credential.getTokenResponse();
-        if (tokenresp.isValid) {
-          _token = OIDAuthToken.fromTokenResponse(tokenresp);
-
-          _credential = credential;
-          logger.i("refreshToken(): MangaDex token refreshed");
-          return _token!;
-        }
-
-        // If any steps fail, assign a default client
-        logger.w(
-          "refreshToken() returned error ${tokenresp['error']}",
-          error: tokenresp.toString(),
-        );
-      } catch (e) {
-        logger.w("refreshToken() error ${e.toString()}", error: e);
-      }
-    }
-
-    throw RevokeTokenException();
-  }
-
-  Future<bool> authenticate(
-    String user,
-    String pass,
-    String clientId,
-    String clientSecret,
-  ) async {
-    final issuer = await Issuer.discover(MangaDexEndpoints.provider);
-
-    final client = Client(issuer, clientId, clientSecret: clientSecret);
-
-    final flow = Flow.password(client);
-
-    final credential = await flow.loginWithPassword(
-      username: user,
-      password: pass,
-    );
-
-    final token = await credential.getTokenResponse();
-
-    if (token.isValid) {
-      await _saveCredentials(user, clientId, clientSecret);
-      _token = OIDAuthToken.fromTokenResponse(token);
-      await _fresh!.setToken(_token);
-      _credential = credential;
-
-      logger.i("authenticate(): MangaDex user logged in");
-      return true;
-    }
-
-    logger.w(
-      "authenticate() returned error ${token['error']}",
-      error: token.toString(),
-    );
-
-    throw Exception(token['error']);
-  }
-
-  Future<void> _saveCredentials(
-    String username,
-    String clientId,
-    String clientSecret,
-  ) async {
-    final storage = Hive.box(gagakuLocalBox);
-
-    final creds = MangaDexCredentials(
-      username: username,
-      clientId: clientId,
-      clientSecret: clientSecret,
-    );
-
-    await storage.put('mangadex_credentials', json.encode(creds.toJson()));
-  }
-
-  Future<void> logout() async {
-    if (await loggedIn() && _credential != null) {
-      final logoutUrl = _credential!.generateLogoutUrl();
-      if (logoutUrl != null) {
-        final response = await http.post(logoutUrl);
-
-        if (response.statusCode == 200) {
-          _token = null;
-          await _fresh!.setToken(null);
-          _credential = null;
-
-          logger.i("logout(): MangaDex user logged out");
-          return;
-        }
-
-        logger.w(
-          "logout() returned code ${response.statusCode}",
-          error: response.body,
-        );
-      }
-    }
-  }
+  Future<bool> loggedIn() => _loggedIn();
 
   /// Invalidates a cache item so that it can be refreshed from the API
   ///
@@ -760,7 +516,7 @@ class MangaDexModel {
     ChapterFilterOrder order = ChapterFilterOrder.publishAt_desc,
     bool ignoreOriginalLanguage = false,
   }) async {
-    final settings = ref.read(mdConfigProvider);
+    final settings = _settings();
 
     final ord = order.json;
     final queryParams = {
@@ -884,7 +640,7 @@ class MangaDexModel {
 
   /// Fetches chapter data of the given chapter [uuids]
   Future<List<Chapter>> fetchChapters(Iterable<String> uuids) async {
-    final settings = ref.read(mdConfigProvider);
+    final settings = _settings();
 
     final result = await _fetchByIds<Chapter>(
       endpoint: MangaDexEndpoints.chapter,
@@ -906,7 +662,7 @@ class MangaDexModel {
     required int limit,
     required Iterable<String> ids,
   }) async {
-    final settings = ref.read(mdConfigProvider);
+    final settings = _settings();
 
     return _fetchByIds<Manga>(
       endpoint: MangaDexEndpoints.manga,
@@ -930,7 +686,7 @@ class MangaDexModel {
     MangaFilterOrder order = MangaFilterOrder.latestUploadedChapter_desc,
     Map<String, dynamic>? extraParams,
   }) async {
-    final settings = ref.read(mdConfigProvider);
+    final settings = _settings();
 
     var queryParams = <String, dynamic>{
       'limit': limit.toString(),
@@ -995,7 +751,7 @@ class MangaDexModel {
     required MangaFilters filter,
     int offset = 0,
   }) async {
-    final settings = ref.read(mdConfigProvider);
+    final settings = _settings();
 
     Map<String, dynamic> queryParams = {
       'limit': limit.toString(),
@@ -1217,7 +973,7 @@ class MangaDexModel {
       return const PageData('', []);
     }
 
-    final settings = ref.read(mdConfigProvider);
+    final settings = _settings();
 
     final uri = MangaDexEndpoints.api.replace(
       path: MangaDexEndpoints.server.replaceFirst('{id}', chapter.id),

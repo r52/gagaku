@@ -77,7 +77,7 @@ final class AuthControlProvider
   AuthControl create() => AuthControl();
 }
 
-String _$authControlHash() => r'beaad8eb7b740107caff5efd97bec0ac0d849857';
+String _$authControlHash() => r'7d639a4e54413b3d0555c04fba31a1d830e0e752';
 
 abstract class _$AuthControl extends $StreamNotifier<AuthenticationStatus> {
   Stream<AuthenticationStatus> build();
@@ -196,7 +196,7 @@ final class ReadChaptersProvider
   }
 }
 
-String _$readChaptersHash() => r'862a3afe6522059c307e52497b72dc7e6d5e43b9';
+String _$readChaptersHash() => r'832d851108491552afa256cb774e69941c69e094';
 
 final class ReadChaptersFamily extends $Family
     with
@@ -444,7 +444,7 @@ final class UserListsProvider
   }
 }
 
-String _$userListsHash() => r'7ad166c899a1dc66c76f2f951a887d45869cfeb9';
+String _$userListsHash() => r'0492ae834eee092d46c12ce9ff5a94a6d26547a4';
 
 final class UserListsFamily extends $Family
     with
@@ -534,7 +534,7 @@ final class FollowedListsProvider
   }
 }
 
-String _$followedListsHash() => r'6cefe71c14e061835361dfabe56e9332c659304c';
+String _$followedListsHash() => r'eac213d573718e594eb73e1af71b50028af0c0ab';
 
 final class FollowedListsFamily extends $Family
     with
@@ -758,7 +758,7 @@ final class UserLibraryProvider
   }
 }
 
-String _$userLibraryHash() => r'641b8cbffdcb41f4df063940c2c5928871545c18';
+String _$userLibraryHash() => r'3d75d2b235fbd03df8f687600930eedfa3f317b5';
 
 final class UserLibraryFamily extends $Family
     with
@@ -856,7 +856,7 @@ final class ReadingStatusProvider
   }
 }
 
-String _$readingStatusHash() => r'eee0f51b22bde619bf874179501f5075c8236389';
+String _$readingStatusHash() => r'f5d934a0db759dfb0aeb17844823452843c1fddd';
 
 final class ReadingStatusFamily extends $Family
     with
@@ -946,7 +946,7 @@ final class FollowingStatusProvider
   }
 }
 
-String _$followingStatusHash() => r'50c209e7f4df45b51c349eed25486d0e9dc7f38b';
+String _$followingStatusHash() => r'c87cd6183f3659234f0bc67386f34d28e9b5a401';
 
 final class FollowingStatusFamily extends $Family
     with
@@ -1062,7 +1062,7 @@ final class StatisticsProvider
   Statistics create() => Statistics();
 }
 
-String _$statisticsHash() => r'b0b46587dbbbccb6eb10c96e57b42e989a5b06f0';
+String _$statisticsHash() => r'70b5cf688f9e273a71a6b0f22f75b6cecb3ee06b';
 
 abstract class _$Statistics
     extends $AsyncNotifier<Map<String, MangaStatistics>> {
@@ -1191,7 +1191,7 @@ final class ChapterStatsProvider
   ChapterStats create() => ChapterStats();
 }
 
-String _$chapterStatsHash() => r'5c8ddd2f4f550026744dae14f00996cbeda56c83';
+String _$chapterStatsHash() => r'1da50878a2ed9714ecf91f517d85e3ff125be2db';
 
 abstract class _$ChapterStats
     extends $AsyncNotifier<Map<String, ChapterStatistics>> {
@@ -1261,7 +1261,7 @@ final class RatingsProvider
   }
 }
 
-String _$ratingsHash() => r'ec9c2ef2313b39c267e288eb96c7cdd614e5c15e';
+String _$ratingsHash() => r'91335c72667cff6fe4404473e4c13805ca2d796b';
 
 final class RatingsFamily extends $Family
     with
@@ -1348,4 +1348,45 @@ final class MangadexProvider
   }
 }
 
-String _$mangadexHash() => r'4f95e2d6037a2e23987c4eafa80322c88c003f20';
+String _$mangadexHash() => r'7b6fb9f4a398d5d71600401b31d26ee6cf084cb3';
+
+@ProviderFor(mangadexAuth)
+final mangadexAuthProvider = MangadexAuthProvider._();
+
+final class MangadexAuthProvider
+    extends $FunctionalProvider<MangaDexAuth, MangaDexAuth, MangaDexAuth>
+    with $Provider<MangaDexAuth> {
+  MangadexAuthProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'mangadexAuthProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$mangadexAuthHash();
+
+  @$internal
+  @override
+  $ProviderElement<MangaDexAuth> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  MangaDexAuth create(Ref ref) {
+    return mangadexAuth(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(MangaDexAuth value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<MangaDexAuth>(value),
+    );
+  }
+}
+
+String _$mangadexAuthHash() => r'7e75c8e5b0ef1f89433cc3e32518744778459013';
