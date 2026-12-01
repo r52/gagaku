@@ -48,6 +48,50 @@ void main() {
       expect(client.requests, isEmpty);
     });
 
+    test('checkNow fetches despite the cooldown and disabled checks', () async {
+      final now = DateTime(2026, 7, 5, 12);
+      final client = _RecordingClient((_) => _stableRelease(version: 'v1.0.1'));
+      final container = _container(
+        now: now,
+        settings: GagakuConfig(
+          checkForUpdates: false,
+          updateCheckCooldownHours: 24,
+        ),
+        metadata: _MemoryUpdateMetadataStore(
+          lastUpdateCheck: now.subtract(const Duration(hours: 1)),
+        ),
+        client: client,
+      );
+      addTearDown(container.dispose);
+
+      final startup = await container.read(updateCheckerProvider.future);
+      expect(startup, isA<UpdateResultUpToDate>());
+      expect(client.requests, isEmpty);
+
+      final forced = await container
+          .read(updateCheckerProvider.notifier)
+          .checkNow();
+
+      expect(forced, isA<UpdateResultAvailable>());
+      expect(client.requests, hasLength(1));
+      expect(container.read(updateCheckerProvider).value, same(forced));
+    });
+
+    test('checkNow does not fetch from non-release builds', () async {
+      final client = _RecordingClient();
+      final container = _container(client: client, isReleaseBuild: false);
+      addTearDown(container.dispose);
+      await container.read(updateCheckerProvider.future);
+
+      final result = await container
+          .read(updateCheckerProvider.notifier)
+          .checkNow();
+
+      expect(result, isA<UpdateResultUpToDate>());
+      expect((result as UpdateResultUpToDate).checked, isFalse);
+      expect(client.requests, isEmpty);
+    });
+
     test('stays quiet and does not fetch during the cooldown window', () async {
       final now = DateTime(2026, 7, 5, 12);
       final client = _RecordingClient();

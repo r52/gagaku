@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 
+import 'package:collection/collection.dart';
 import 'package:gagaku/log.dart';
 import 'package:gagaku/mangadex/model/config.dart';
 import 'package:gagaku/mangadex/model/model.dart';
@@ -552,6 +553,57 @@ base class GagakuBackupDataV2 extends GagakuBackupBase {
     }
   }
 
+  /// Ids of extension sources whose installed-source row, extension state, or
+  /// secure extension state would change if [data] were imported.
+  ///
+  /// Must run before the import, in the same transaction. Running extension
+  /// runtimes hold copies of all three, so only these need a reload.
+  Set<String> changedExtensionSourceIds(
+    Store store,
+    Map<String, dynamic> data,
+  ) {
+    const equality = DeepCollectionEquality();
+    final changed = <String>{};
+
+    void compare(Map<String, Object?> current, Map<String, Object?> incoming) {
+      for (final id in {...current.keys, ...incoming.keys}) {
+        if (!equality.equals(current[id], incoming[id])) changed.add(id);
+      }
+    }
+
+    // importInstalledSources replaces every row, even without the key.
+    final currentSources = {
+      for (final source in store.box<WebSourceInfo>().getAll())
+        source.id: source.toJson(),
+    };
+    final incomingSources = <String, Object?>{};
+    if (data[_extInstalledSourcesKey] case final List<dynamic> list) {
+      for (final json in list) {
+        final source = WebSourceInfo.fromJson(json as Map<String, dynamic>);
+        incomingSources[source.id] = source.toJson();
+      }
+    }
+    compare(currentSources, incomingSources);
+
+    // State rows are only replaced when the payload carries their key.
+    for (final (key, secure) in const [
+      (GagakuBackupBase.extenstionStateKey, false),
+      (GagakuBackupBase.extenstionSecureStateKey, true),
+    ]) {
+      if (data[key] case final Map<String, dynamic> incoming) {
+        final query = store
+            .box<ExtensionStateDB>()
+            .query(ExtensionStateDB_.secure.equals(secure))
+            .build();
+        final current = query.findUnique()?.state ?? const {};
+        query.close();
+        compare(current, incoming);
+      }
+    }
+
+    return changed;
+  }
+
   void importRepoList(Store store, Map<String, dynamic> data) {
     final box = store.box<RepoInfo>();
     box.removeAll();
@@ -739,7 +791,11 @@ base class GagakuBackupDataV2 extends GagakuBackupBase {
   }
 }
 
-typedef GagakuDataImportRefresh = FutureOr<void> Function();
+/// Called after a successful import with the ids of the extension sources
+/// whose installed-source row or extension state changed.
+typedef GagakuDataImportRefresh = FutureOr<void> Function(
+  Set<String> changedSourceIds,
+);
 
 /// Transactional logical ObjectBox import/export used by backups and sync.
 ///
@@ -782,12 +838,19 @@ final class GagakuDataCodec {
     }, Map<String, dynamic>.of(seed));
   }
 
-  Future<void> import(
+  /// Imports [data] in one transaction and returns the ids of the extension
+  /// sources it changed (see
+  /// [GagakuBackupDataV2.changedExtensionSourceIds]).
+  Future<Set<String>> import(
     Map<String, dynamic> data, {
     GagakuDataImportRefresh? refresh,
   }) async {
-    await _store.runInTransactionAsync(TxMode.write, (store, data) {
+    final changedSourceIds = await _store.runInTransactionAsync(TxMode.write, (
+      store,
+      data,
+    ) {
       const converter = GagakuBackupDataV2();
+      final changedSourceIds = converter.changedExtensionSourceIds(store, data);
       converter.importExtensionState(store, data);
       converter.importExtensionSecureState(store, data);
       converter.importGagakuConfig(store, data);
@@ -797,8 +860,10 @@ final class GagakuDataCodec {
       converter.importWebReadHistory(store, data);
       converter.importWebConfigFavoritesHistory(store, data);
       converter.importTrackerLinks(store, data);
+      return changedSourceIds;
     }, data);
 
-    await refresh?.call();
+    await refresh?.call(changedSourceIds);
+    return changedSourceIds;
   }
 }

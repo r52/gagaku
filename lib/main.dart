@@ -20,6 +20,7 @@ import 'package:gagaku/update_checker.dart';
 import 'package:gagaku/update_installer.dart';
 import 'package:gagaku/util/util.dart';
 import 'package:gagaku/web/deeplink.dart';
+import 'package:gagaku/web/model/model.dart' show extensionSourceProvider;
 import 'package:gagaku/web/model/tracking.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
@@ -98,7 +99,18 @@ void main() async {
   AppMaintenanceService().start();
 
   final providerContainer = ProviderContainer();
-  await GagakuSyncService().start(providerContainer);
+  await GagakuSyncService().start(
+    // Running extension runtimes keep copies of their source and state, so
+    // the sources an import changed are reloaded.
+    onDataImported: (changedSourceIds) {
+      for (final id in changedSourceIds) {
+        providerContainer.invalidate(
+          extensionSourceProvider(id),
+          asReload: true,
+        );
+      }
+    },
+  );
   providerContainer.read(trackerQueueCoordinatorProvider.notifier).start();
   // ignore: riverpod_lint/missing_provider_scope
   runApp(

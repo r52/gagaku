@@ -1731,6 +1731,18 @@ class Translations$updates$en {
 	/// en: 'Once per month'
 	String get freqMonthly => 'Once per month';
 
+	/// en: 'Check Now'
+	String get checkNow => 'Check Now';
+
+	/// en: 'Check for updates immediately, regardless of check frequency'
+	String get checkNowSub => 'Check for updates immediately, regardless of check frequency';
+
+	/// en: 'No new updates found'
+	String get noUpdatesFound => 'No new updates found';
+
+	/// en: 'Could not check for updates'
+	String get checkFailed => 'Could not check for updates';
+
 	/// en: 'Update Available'
 	String get updateAvailableTitle => 'Update Available';
 
@@ -3007,6 +3019,10 @@ extension on Translations {
 			'updates.freqDaily' => 'Once per day',
 			'updates.freqWeekly' => 'Once per week',
 			'updates.freqMonthly' => 'Once per month',
+			'updates.checkNow' => 'Check Now',
+			'updates.checkNowSub' => 'Check for updates immediately, regardless of check frequency',
+			'updates.noUpdatesFound' => 'No new updates found',
+			'updates.checkFailed' => 'Could not check for updates',
 			'updates.updateAvailableTitle' => 'Update Available',
 			'updates.updateAvailableSnack' => 'Update available',
 			'updates.viewUpdate' => 'View',

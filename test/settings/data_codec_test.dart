@@ -161,6 +161,100 @@ void main() {
       );
     });
 
+    test('reports no changed sources when importing its own export', () async {
+      _seedAllEntities(store);
+      final exported = await codec.export();
+
+      Set<String>? refreshed;
+      final changed = await codec.import(
+        exported,
+        refresh: (ids) => refreshed = ids,
+      );
+
+      expect(changed, isEmpty);
+      expect(refreshed, isEmpty);
+    });
+
+    test('reports sources whose row or extension state changed', () async {
+      WebSourceInfo source(
+        String id, {
+        String repo = 'https://example.invalid',
+      }) => WebSourceInfo(id: id, name: id, repo: repo, icon: '');
+
+      store.box<WebSourceInfo>().putMany([
+        source('unchanged'),
+        source('moved'),
+        source('removed'),
+      ]);
+      store.box<ExtensionStateDB>().putMany([
+        ExtensionStateDB(
+          state: {
+            'unchanged': {'a': 1, 'b': 2},
+            'state-changed': {'value': 'before'},
+          },
+        ),
+        ExtensionStateDB(
+          secure: true,
+          state: {
+            'secure-changed': {'token': 'before'},
+          },
+        ),
+      ]);
+
+      Set<String>? refreshed;
+      final changed = await codec.import({
+        'ext-installed-sources': [
+          source('unchanged').toJson(),
+          source('moved', repo: 'https://example.invalid/other').toJson(),
+          source('added').toJson(),
+        ],
+        'extension-state': {
+          // Same content in a different key order is not a change.
+          'unchanged': {'b': 2, 'a': 1},
+          'state-changed': {'value': 'after'},
+        },
+        'extension-secure-state': {
+          'secure-changed': {'token': 'after'},
+        },
+      }, refresh: (ids) => refreshed = ids);
+
+      const expected = {
+        'moved',
+        'removed',
+        'added',
+        'state-changed',
+        'secure-changed',
+      };
+      expect(changed, expected);
+      expect(refreshed, expected);
+    });
+
+    test('ignores extension state the payload does not replace', () async {
+      final info = WebSourceInfo(
+        id: 'kept',
+        name: 'Kept',
+        repo: 'https://example.invalid',
+        icon: '',
+      );
+      store.box<WebSourceInfo>().put(info);
+      store.box<ExtensionStateDB>().put(
+        ExtensionStateDB(
+          state: {
+            'kept': {'value': 'local'},
+          },
+        ),
+      );
+
+      final changed = await codec.import({
+        'ext-installed-sources': [info.toJson()],
+      });
+
+      expect(changed, isEmpty);
+      expect(store.box<ExtensionStateDB>().getAll().single.state['kept'], {
+        'value': 'local',
+      });
+    });
+
     test('rolls back every entity change when import fails', () async {
       store.box<GagakuConfig>().put(GagakuConfig(theme: GagakuTheme.lime));
       store.box<WebSourceInfo>().put(
@@ -189,7 +283,7 @@ void main() {
       };
 
       await expectLater(
-        codec.import(malformed, refresh: () => refreshed = true),
+        codec.import(malformed, refresh: (_) => refreshed = true),
         throwsA(anything),
       );
 
@@ -226,7 +320,7 @@ void main() {
         'extension-state': {
           'synthetic-extension': {'value': 'after'},
         },
-      }, refresh: () => container.invalidate(gagakuSettingsProvider));
+      }, refresh: (_) => container.invalidate(gagakuSettingsProvider));
 
       expect(container.read(gagakuSettingsProvider).theme, GagakuTheme.blue);
       // Extension state is read from its row, so it needs no refresh.
