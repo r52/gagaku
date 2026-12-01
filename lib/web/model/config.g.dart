@@ -83,107 +83,50 @@ abstract class _$WebConfig extends $Notifier<ExtensionConfig> {
   }
 }
 
-@ProviderFor(ExtensionState)
-final extensionStateProvider = ExtensionStateProvider._();
+@ProviderFor(extensionStateRepository)
+final extensionStateRepositoryProvider = ExtensionStateRepositoryProvider._();
 
-final class ExtensionStateProvider
-    extends $NotifierProvider<ExtensionState, ExtensionStateDB> {
-  ExtensionStateProvider._()
+final class ExtensionStateRepositoryProvider
+    extends
+        $FunctionalProvider<
+          ExtensionStateRepository,
+          ExtensionStateRepository,
+          ExtensionStateRepository
+        >
+    with $Provider<ExtensionStateRepository> {
+  ExtensionStateRepositoryProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'extensionStateProvider',
+        name: r'extensionStateRepositoryProvider',
         isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$extensionStateHash();
+  String debugGetCreateSourceHash() => _$extensionStateRepositoryHash();
 
   @$internal
   @override
-  ExtensionState create() => ExtensionState();
+  $ProviderElement<ExtensionStateRepository> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  ExtensionStateRepository create(Ref ref) {
+    return extensionStateRepository(ref);
+  }
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(ExtensionStateDB value) {
+  Override overrideWithValue(ExtensionStateRepository value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<ExtensionStateDB>(value),
+      providerOverride: $SyncValueProvider<ExtensionStateRepository>(value),
     );
   }
 }
 
-String _$extensionStateHash() => r'4fe53039cb63ec78590436b9277cc84ce0b5ccd6';
-
-abstract class _$ExtensionState extends $Notifier<ExtensionStateDB> {
-  ExtensionStateDB build();
-  @$mustCallSuper
-  @override
-  WhenComplete runBuild() {
-    final ref = this.ref as $Ref<ExtensionStateDB, ExtensionStateDB>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<ExtensionStateDB, ExtensionStateDB>,
-              ExtensionStateDB,
-              Object?,
-              Object?
-            >;
-    return element.handleCreate(ref, build);
-  }
-}
-
-@ProviderFor(ExtensionSecureState)
-final extensionSecureStateProvider = ExtensionSecureStateProvider._();
-
-final class ExtensionSecureStateProvider
-    extends $NotifierProvider<ExtensionSecureState, ExtensionStateDB> {
-  ExtensionSecureStateProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'extensionSecureStateProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$extensionSecureStateHash();
-
-  @$internal
-  @override
-  ExtensionSecureState create() => ExtensionSecureState();
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(ExtensionStateDB value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<ExtensionStateDB>(value),
-    );
-  }
-}
-
-String _$extensionSecureStateHash() =>
-    r'f7b9b878296c98a8425487214a2baee737cd85a7';
-
-abstract class _$ExtensionSecureState extends $Notifier<ExtensionStateDB> {
-  ExtensionStateDB build();
-  @$mustCallSuper
-  @override
-  WhenComplete runBuild() {
-    final ref = this.ref as $Ref<ExtensionStateDB, ExtensionStateDB>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<ExtensionStateDB, ExtensionStateDB>,
-              ExtensionStateDB,
-              Object?,
-              Object?
-            >;
-    return element.handleCreate(ref, build);
-  }
-}
+String _$extensionStateRepositoryHash() =>
+    r'209d74ccc63096057a4adbe1cae35644e42f72ff';

@@ -34,20 +34,19 @@ void main() {
     });
 
     test('ExtensionState migration', () {
-      final notifier = container.read(extensionStateProvider.notifier);
+      final repo = ExtensionStateRepository(store);
 
       // Setup initial state
-      notifier.setExtensionState('old_ext', {'some_key': 'some_value'});
+      repo.set('old_ext', {'some_key': 'some_value'});
 
-      expect(notifier.getExtensionState('old_ext'), {'some_key': 'some_value'});
-      expect(notifier.getExtensionState('new_ext'), isNull);
+      expect(repo.get('old_ext'), {'some_key': 'some_value'});
+      expect(repo.get('new_ext'), isNull);
 
       // Perform migration
-      notifier.migrate('old_ext', 'new_ext');
+      repo.migrate('old_ext', 'new_ext');
 
-      // Verify state was mapped in riverpod state
-      expect(notifier.getExtensionState('old_ext'), isNull);
-      expect(notifier.getExtensionState('new_ext'), {'some_key': 'some_value'});
+      expect(repo.get('old_ext'), isNull);
+      expect(repo.get('new_ext'), {'some_key': 'some_value'});
 
       // Verify state persisted accurately to objectbox DB
       final query = store
@@ -62,17 +61,17 @@ void main() {
     });
 
     test('ExtensionSecureState migration', () {
-      final notifier = container.read(extensionSecureStateProvider.notifier);
+      final repo = ExtensionStateRepository(store);
 
       // Setup initial state
-      notifier.setExtensionState('old_secure_ext', {'token': 'secretdummy'});
+      repo.set('old_secure_ext', {'token': 'secretdummy'}, secure: true);
 
       // Perform migration
-      notifier.migrate('old_secure_ext', 'new_secure_ext');
+      repo.migrate('old_secure_ext', 'new_secure_ext');
 
       // Verify correct state transfer
-      expect(notifier.getExtensionState('old_secure_ext'), isNull);
-      expect(notifier.getExtensionState('new_secure_ext'), {
+      expect(repo.get('old_secure_ext', secure: true), isNull);
+      expect(repo.get('new_secure_ext', secure: true), {
         'token': 'secretdummy',
       });
 

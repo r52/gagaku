@@ -524,11 +524,10 @@ class WebReadMarkers extends _$WebReadMarkers {
   }
 
   Future<ReadMarkersDB> clear() async {
-    ReadMarkersDB db = await future;
+    final db = (await future).copyWith();
     db.markers.clear();
 
     final box = GagakuData().store.box<ReadMarkersDB>();
-    db = db.copyWith();
     box.put(db);
 
     state = AsyncData(db);
@@ -537,7 +536,7 @@ class WebReadMarkers extends _$WebReadMarkers {
   }
 
   Future<ReadMarkersDB> set(String manga, String chapter, bool setRead) async {
-    ReadMarkersDB db = await future;
+    final db = (await future).copyWith();
     final keyExists = db.markers.containsKey(manga);
 
     // Refresh
@@ -561,7 +560,6 @@ class WebReadMarkers extends _$WebReadMarkers {
     }
 
     final box = GagakuData().store.box<ReadMarkersDB>();
-    db = db.copyWith();
     box.put(db);
 
     state = AsyncData(db);
@@ -574,7 +572,7 @@ class WebReadMarkers extends _$WebReadMarkers {
     Iterable<String>? read,
     Iterable<String>? unread,
   }) async {
-    ReadMarkersDB db = await future;
+    final db = (await future).copyWith();
     final keyExists = db.markers.containsKey(manga);
 
     // Refresh
@@ -601,7 +599,6 @@ class WebReadMarkers extends _$WebReadMarkers {
     }
 
     final box = GagakuData().store.box<ReadMarkersDB>();
-    db = db.copyWith();
     box.put(db);
 
     state = AsyncData(db);
@@ -610,7 +607,7 @@ class WebReadMarkers extends _$WebReadMarkers {
   }
 
   Future<ReadMarkersDB> deleteKey(String manga) async {
-    ReadMarkersDB db = await future;
+    final db = (await future).copyWith();
     final keyExists = db.markers.containsKey(manga);
 
     // Refresh
@@ -619,7 +616,6 @@ class WebReadMarkers extends _$WebReadMarkers {
     }
 
     final box = GagakuData().store.box<ReadMarkersDB>();
-    db = db.copyWith();
     box.put(db);
 
     state = AsyncData(db);
@@ -628,7 +624,7 @@ class WebReadMarkers extends _$WebReadMarkers {
   }
 
   Future<ReadMarkersDB> migrate(String oldId, String newId) async {
-    ReadMarkersDB db = await future;
+    final db = (await future).copyWith();
     final keys = db.markers.keys.toList();
     bool updated = false;
 
@@ -642,7 +638,6 @@ class WebReadMarkers extends _$WebReadMarkers {
 
     if (updated) {
       final box = GagakuData().store.box<ReadMarkersDB>();
-      db = db.copyWith();
       box.put(db);
       state = AsyncData(db);
     }
@@ -655,7 +650,7 @@ class WebReadMarkers extends _$WebReadMarkers {
   }
 
   Future<ReadMarkersDB> pruneKeys(List<String> staleKeys) async {
-    ReadMarkersDB db = await future;
+    final db = (await future).copyWith();
     bool updated = false;
 
     for (final key in staleKeys) {
@@ -667,7 +662,6 @@ class WebReadMarkers extends _$WebReadMarkers {
 
     if (updated) {
       final box = GagakuData().store.box<ReadMarkersDB>();
-      db = db.copyWith();
       box.put(db);
       state = AsyncData(db);
     }
@@ -700,29 +694,20 @@ class ExtensionSource extends _$ExtensionSource {
         .read(cloudflareBrowserStatesProvider.notifier)
         .take(sourceId);
 
-    void onResetAllState(String id) {
-      ref.read(extensionStateProvider.notifier).resetAllState(id);
-    }
+    final extensionState = ref.read(extensionStateRepositoryProvider);
 
-    void onSetExtensionState(String id, dynamic state) {
-      ref.read(extensionStateProvider.notifier).setExtensionState(id, state);
-    }
+    void onResetAllState(String id) => extensionState.reset(id);
 
-    void onSetExtensionSecureState(String id, dynamic state) {
-      ref
-          .read(extensionSecureStateProvider.notifier)
-          .setExtensionState(id, state);
-    }
+    void onSetExtensionState(String id, dynamic state) =>
+        extensionState.set(id, state);
 
-    dynamic getExtensionState(String id) {
-      return ref.read(extensionStateProvider.notifier).getExtensionState(id);
-    }
+    void onSetExtensionSecureState(String id, dynamic state) =>
+        extensionState.set(id, state, secure: true);
 
-    dynamic getExtensionSecureState(String id) {
-      return ref
-          .read(extensionSecureStateProvider.notifier)
-          .getExtensionState(id);
-    }
+    dynamic getExtensionState(String id) => extensionState.get(id);
+
+    dynamic getExtensionSecureState(String id) =>
+        extensionState.get(id, secure: true);
 
     final runtime = FjsExtensionRuntime(
       sourceId: sourceId,

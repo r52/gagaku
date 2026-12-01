@@ -397,7 +397,7 @@ final class WebReadMarkersProvider
   WebReadMarkers create() => WebReadMarkers();
 }
 
-String _$webReadMarkersHash() => r'debc4c70f7b6bd2a8dc32efc9fa3c0c7ab1e3f5f';
+String _$webReadMarkersHash() => r'fd5cb19d47edd01624962e1ab82d14a3306e7194';
 
 abstract class _$WebReadMarkers extends $AsyncNotifier<ReadMarkersDB> {
   FutureOr<ReadMarkersDB> build();
@@ -499,7 +499,7 @@ final class ExtensionSourceProvider
   }
 }
 
-String _$extensionSourceHash() => r'49bd5a5a31bc920b82c697b5015164280037e014';
+String _$extensionSourceHash() => r'ed422444f4315b4f1d2d2a79627fc92ea06a18b3';
 
 final class ExtensionSourceFamily extends $Family
     with

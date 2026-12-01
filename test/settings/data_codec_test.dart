@@ -218,34 +218,19 @@ void main() {
       addTearDown(container.dispose);
 
       expect(container.read(gagakuSettingsProvider).theme, GagakuTheme.lime);
-      expect(
-        container
-            .read(extensionStateProvider.notifier)
-            .getExtensionState('synthetic-extension'),
-        {'value': 'before'},
-      );
+      final extensionState = container.read(extensionStateRepositoryProvider);
+      expect(extensionState.get('synthetic-extension'), {'value': 'before'});
 
-      await codec.import(
-        {
-          'gagaku': GagakuConfig(theme: GagakuTheme.blue).toJson(),
-          'extension-state': {
-            'synthetic-extension': {'value': 'after'},
-          },
+      await codec.import({
+        'gagaku': GagakuConfig(theme: GagakuTheme.blue).toJson(),
+        'extension-state': {
+          'synthetic-extension': {'value': 'after'},
         },
-        refresh: () {
-          container
-            ..invalidate(gagakuSettingsProvider)
-            ..invalidate(extensionStateProvider);
-        },
-      );
+      }, refresh: () => container.invalidate(gagakuSettingsProvider));
 
       expect(container.read(gagakuSettingsProvider).theme, GagakuTheme.blue);
-      expect(
-        container
-            .read(extensionStateProvider.notifier)
-            .getExtensionState('synthetic-extension'),
-        {'value': 'after'},
-      );
+      // Extension state is read from its row, so it needs no refresh.
+      expect(extensionState.get('synthetic-extension'), {'value': 'after'});
     });
   });
 }

@@ -34,23 +34,23 @@ void main() {
     });
 
     test('ExtensionState pruning logic filters properly', () {
-      final notifier = container.read(extensionStateProvider.notifier);
+      final repo = ExtensionStateRepository(store);
 
-      notifier.setExtensionState('installed_ext', {'val': 1});
-      notifier.setExtensionState('uninstalled_ext', {'val': 2});
+      repo.set('installed_ext', {'val': 1});
+      repo.set('uninstalled_ext', {'val': 2});
 
       // Simulate checking installed extensions
       final installedIds = {'installed_ext'};
-      final staleKeys = notifier.getStaleKeys(installedIds);
+      final staleKeys = repo.staleSourceIds(installedIds);
 
       expect(staleKeys, contains('uninstalled_ext'));
       expect(staleKeys.contains('installed_ext'), isFalse);
 
       // Prune
-      notifier.pruneKeys(staleKeys);
+      repo.prune(staleKeys);
 
-      expect(notifier.getExtensionState('installed_ext'), {'val': 1});
-      expect(notifier.getExtensionState('uninstalled_ext'), isNull);
+      expect(repo.get('installed_ext'), {'val': 1});
+      expect(repo.get('uninstalled_ext'), isNull);
 
       // Check Objectbox directly
       final query = store
@@ -63,18 +63,18 @@ void main() {
     });
 
     test('Test ExtensionSecureState pruning clears orphaned secure tokens', () {
-      final notifier = container.read(extensionSecureStateProvider.notifier);
+      final repo = ExtensionStateRepository(store);
 
-      notifier.setExtensionState('ext1', {'tok': 'secureA'});
-      notifier.setExtensionState('ext2', {'tok': 'secureB'});
+      repo.set('ext1', {'tok': 'secureA'}, secure: true);
+      repo.set('ext2', {'tok': 'secureB'}, secure: true);
 
-      final staleKeys = notifier.getStaleKeys({
-        'ext2',
-      }); // Assume only ext2 is still installed
+      // Assume only ext2 is still installed
+      final staleKeys = repo.staleSourceIds({'ext2'}, secure: true);
       expect(staleKeys.single, 'ext1');
 
-      notifier.pruneKeys(staleKeys);
-      expect(notifier.getExtensionState('ext1'), isNull);
+      repo.prune(staleKeys, secure: true);
+      expect(repo.get('ext1', secure: true), isNull);
+      expect(repo.get('ext2', secure: true), {'tok': 'secureB'});
     });
 
     test(
