@@ -126,6 +126,41 @@ void main() {
       expect(trackerLink.trackedManga.mangaInfo.primaryTitle, 'Tracked Entry');
     });
 
+    test('exports and imports when history was never written', () async {
+      final link = HistoryLink.fromSeries(
+        title: 'Synthetic Favorite',
+        series: const WebSeriesRef.extension(
+          sourceId: 'synthetic-extension',
+          mangaId: 'synthetic-favorite',
+        ),
+      );
+      store.box<HistoryLink>().put(link);
+      store.box<WebFavoritesList>().put(
+        WebFavoritesList(id: 'synthetic-favorites', name: 'Synthetic')
+          ..list.add(link),
+      );
+
+      final exported = await codec.export();
+      expect(exported['web_history'], isEmpty);
+
+      _clearAllEntities(store);
+      await codec.import(exported);
+
+      final lists = store.box<WebFavoritesList>().getAll();
+      expect(
+        lists.singleWhere((list) => list.id == historyListUUID).list,
+        isEmpty,
+      );
+      expect(
+        lists
+            .singleWhere((list) => list.id == 'synthetic-favorites')
+            .list
+            .single
+            .url,
+        link.url,
+      );
+    });
+
     test('rolls back every entity change when import fails', () async {
       store.box<GagakuConfig>().put(GagakuConfig(theme: GagakuTheme.lime));
       store.box<WebSourceInfo>().put(
@@ -183,34 +218,19 @@ void main() {
       addTearDown(container.dispose);
 
       expect(container.read(gagakuSettingsProvider).theme, GagakuTheme.lime);
-      expect(
-        container
-            .read(extensionStateProvider.notifier)
-            .getExtensionState('synthetic-extension'),
-        {'value': 'before'},
-      );
+      final extensionState = container.read(extensionStateRepositoryProvider);
+      expect(extensionState.get('synthetic-extension'), {'value': 'before'});
 
-      await codec.import(
-        {
-          'gagaku': GagakuConfig(theme: GagakuTheme.blue).toJson(),
-          'extension-state': {
-            'synthetic-extension': {'value': 'after'},
-          },
+      await codec.import({
+        'gagaku': GagakuConfig(theme: GagakuTheme.blue).toJson(),
+        'extension-state': {
+          'synthetic-extension': {'value': 'after'},
         },
-        refresh: () {
-          container
-            ..invalidate(gagakuSettingsProvider)
-            ..invalidate(extensionStateProvider);
-        },
-      );
+      }, refresh: () => container.invalidate(gagakuSettingsProvider));
 
       expect(container.read(gagakuSettingsProvider).theme, GagakuTheme.blue);
-      expect(
-        container
-            .read(extensionStateProvider.notifier)
-            .getExtensionState('synthetic-extension'),
-        {'value': 'after'},
-      );
+      // Extension state is read from its row, so it needs no refresh.
+      expect(extensionState.get('synthetic-extension'), {'value': 'after'});
     });
   });
 }

@@ -16,7 +16,7 @@ class Statistics extends _$Statistics {
       return {};
     }
 
-    final api = ref.watch(mangadexProvider);
+    final api = ref.read(mangadexProvider);
     final map = await api.fetchStatistics(mangas);
 
     return map;
@@ -65,7 +65,7 @@ class ChapterStats extends _$ChapterStats {
       return {};
     }
 
-    final api = ref.watch(mangadexProvider);
+    final api = ref.read(mangadexProvider);
     final map = await api.fetchChapterStats(chapters);
 
     return map;
@@ -85,20 +85,24 @@ class ChapterStats extends _$ChapterStats {
 }
 
 @riverpod
-class Ratings extends _$Ratings with AutoDisposeExpiryMix {
+class Ratings extends _$Ratings {
   Future<Map<String, SelfRating>> _fetchRatings(Iterable<Manga> mangas) async {
     if (mangas.isEmpty) {
       return {};
     }
 
-    final api = ref.watch(mangadexProvider);
+    final api = ref.read(mangadexProvider);
     final map = await api.fetchRatings(mangas);
     return map;
   }
 
   @override
   Future<SelfRating?> build(Manga manga) async {
-    disposeAfter(const Duration(minutes: 5));
+    if (await ref.watch(loggedUserProvider.future) == null) {
+      return null;
+    }
+
+    ref.disposeAfter(const Duration(minutes: 5), debugLabel: '$runtimeType');
 
     final result = await _fetchRatings([manga]);
 
@@ -111,7 +115,7 @@ class Ratings extends _$Ratings with AutoDisposeExpiryMix {
 
   /// Sets a self-rating for a manga
   Future<bool> set(int? rating) async {
-    final api = ref.watch(mangadexProvider);
+    final api = ref.read(mangadexProvider);
     SelfRating? updated = await future;
 
     bool result = await api.setMangaRating(manga, rating);

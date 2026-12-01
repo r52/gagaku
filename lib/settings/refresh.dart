@@ -1,23 +1,13 @@
 import 'package:riverpod/riverpod.dart';
 
-import 'package:gagaku/mangadex/model/config.dart';
-import 'package:gagaku/mangadex/model/model.dart';
-import 'package:gagaku/model/config.dart';
-import 'package:gagaku/reader/model/config.dart';
-import 'package:gagaku/web/model/config.dart';
 import 'package:gagaku/web/model/model.dart';
 
 /// Invalidates cached state after a transactional logical-data import.
+///
+/// Settings, favorites, read markers, and MangaDex history watch their
+/// ObjectBox rows, and extension state is read from its rows on every call,
+/// so they pick up imports themselves. Running extension runtimes were
+/// initialized from the old sources and state, so they are reloaded.
 void refreshImportedGagakuData(ProviderContainer container) {
-  container
-    ..invalidate(gagakuSettingsProvider)
-    ..invalidate(readerSettingsProvider)
-    ..invalidate(mdConfigProvider)
-    ..invalidate(webConfigProvider)
-    ..invalidate(extensionStateProvider)
-    ..invalidate(extensionSecureStateProvider)
-    ..invalidate(mangaDexHistoryProvider)
-    ..invalidate(webReadMarkersProvider)
-    ..invalidate(installedSourcesProvider)
-    ..invalidate(extensionSourceProvider, asReload: true);
+  container.invalidate(extensionSourceProvider, asReload: true);
 }

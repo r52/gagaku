@@ -177,10 +177,7 @@ class WebSourceSettingsWidget extends HookConsumerWidget {
                 );
 
                 if (result == true) {
-                  await ref.run((tsx) async {
-                    tsx.get(extensionStateProvider.notifier).clearAll();
-                    tsx.get(extensionSecureStateProvider.notifier).clearAll();
-                  });
+                  ref.read(extensionStateRepositoryProvider).clearAll();
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context)
                     ..removeCurrentSnackBar()

@@ -165,36 +165,27 @@ class CustomListCommands {
   }
 }
 
-@riverpod
-class UserLists extends _$UserLists
-    with AutoDisposeExpiryMix, ListBasedInfiniteScrollMix {
-  static const info = MangaDexFeeds.userLists;
+/// The logged-in user's own or followed lists, which differ only in [feed].
+mixin _CustomListFeedMix on ListBasedInfiniteScrollMix<CustomList> {
+  FeedInfo get feed;
 
   @protected
   @override
-  get limit => info.limit;
+  int get limit => feed.limit;
 
   @protected
   @override
-  Future<List<CustomList>> fetchData(int offset) async {
-    final api = ref.watch(mangadexProvider);
-    final lists = await api.fetchUserList(
-      feed: MangaDexFeeds.userLists,
-      offset: offset,
-    );
+  Future<List<CustomList>> fetchData(int offset) =>
+      ref.read(mangadexProvider).fetchUserList(feed: feed, offset: offset);
 
-    disposeAfter(const Duration(minutes: 5));
-
-    return lists;
-  }
-
-  @override
-  Future<List<CustomList>> build(String? userId) async {
+  Future<List<CustomList>> _load(String? userId) async {
     if (userId == null) {
       return [];
     }
 
-    return fetchData(0);
+    final lists = await fetchData(0);
+    ref.disposeAfter(const Duration(minutes: 5), debugLabel: '$runtimeType');
+    return lists;
   }
 
   Future<void> _upsert(CustomList list, {bool addIfMissing = false}) async {
@@ -215,6 +206,16 @@ class UserLists extends _$UserLists
   }
 }
 
+@riverpod
+class UserLists extends _$UserLists
+    with ListBasedInfiniteScrollMix, _CustomListFeedMix {
+  @override
+  FeedInfo get feed => MangaDexFeeds.userLists;
+
+  @override
+  Future<List<CustomList>> build(String? userId) => _load(userId);
+}
+
 final userListNewMutation = Mutation<CustomList>();
 final userListModifyMutation = Mutation<CustomList?>();
 final userListDeleteMutation = Mutation<CustomList>();
@@ -222,52 +223,12 @@ final userListNextPageMutation = Mutation<List<CustomList>>();
 
 @riverpod
 class FollowedLists extends _$FollowedLists
-    with AutoDisposeExpiryMix, ListBasedInfiniteScrollMix {
-  static const info = MangaDexFeeds.followedLists;
-
-  @protected
+    with ListBasedInfiniteScrollMix, _CustomListFeedMix {
   @override
-  get limit => info.limit;
-
-  @protected
-  @override
-  Future<List<CustomList>> fetchData(int offset) async {
-    final api = ref.watch(mangadexProvider);
-    final lists = await api.fetchUserList(
-      feed: MangaDexFeeds.followedLists,
-      offset: offset,
-    );
-
-    disposeAfter(const Duration(minutes: 5));
-
-    return lists;
-  }
+  FeedInfo get feed => MangaDexFeeds.followedLists;
 
   @override
-  Future<List<CustomList>> build(String? userId) async {
-    if (userId == null) {
-      return [];
-    }
-
-    return fetchData(0);
-  }
-
-  Future<void> _upsert(CustomList list, {bool addIfMissing = false}) async {
-    final oldstate = await future;
-    final idx = oldstate.indexWhere((e) => e.id == list.id);
-    state = AsyncData(
-      idx >= 0
-          ? _replaceListAt(oldstate, idx, list)
-          : addIfMissing
-          ? [...oldstate, list]
-          : [...oldstate],
-    );
-  }
-
-  Future<void> _remove(String listId) async {
-    final oldstate = await future;
-    state = AsyncData(_removeListById(oldstate, listId));
-  }
+  Future<List<CustomList>> build(String? userId) => _load(userId);
 }
 
 final followedListNextPageMutation = Mutation<List<CustomList>>();
@@ -282,7 +243,7 @@ Future<List<Manga>> getMangaListByPage(
 
   final range = list.toList().getRange(start, end);
 
-  final api = ref.watch(mangadexProvider);
+  final api = ref.read(mangadexProvider);
   final mangas = await api.fetchMangaById(
     limit: MangaDexEndpoints.searchLimit,
     ids: range,

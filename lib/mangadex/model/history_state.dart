@@ -14,19 +14,21 @@ class MangaDexHistoryDB {
 class MangaDexHistory extends _$MangaDexHistory {
   static const _numItems = 50;
 
+  /// The chapter ids this notifier's state was built from or last saved.
+  List<String> _storedQueue = const [];
+
   @override
   Future<Queue<Chapter>> build() async {
     final box = GagakuData().store.box<MangaDexHistoryDB>();
-    final query = box.query().build();
+    final db = loadSingletonRow(box, MangaDexHistoryDB.new);
+    _storedQueue = db.queue;
 
-    MangaDexHistoryDB? db;
-    db = query.findUnique();
-    query.close();
-
-    if (db == null) {
-      db = MangaDexHistoryDB();
-      box.put(db);
-    }
+    // Rebuilds when another writer, such as a sync import, changes the queue.
+    watchSingletonRow(ref, box, (row) {
+      if (!const ListEquality<String>().equals(row.queue, _storedQueue)) {
+        ref.invalidateSelf();
+      }
+    });
 
     if (db.queue.isEmpty) {
       return Queue<Chapter>();
@@ -61,12 +63,9 @@ class MangaDexHistory extends _$MangaDexHistory {
     final uuids = cpy.map((e) => e.id).toList();
 
     final box = GagakuData().store.box<MangaDexHistoryDB>();
-    final query = box.query().build();
-    final db = query.findUnique()!;
-    query.close();
-
+    final db = loadSingletonRow(box, MangaDexHistoryDB.new);
     db.queue = uuids;
-
+    _storedQueue = uuids;
     box.put(db);
 
     state = AsyncData(cpy);

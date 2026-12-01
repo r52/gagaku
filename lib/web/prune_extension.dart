@@ -22,12 +22,12 @@ class PruneExtensionDialog extends HookConsumerWidget {
       final store = GagakuData().store;
       final sourceBox = store.box<WebSourceInfo>();
       final installedIds = sourceBox.getAll().map((e) => e.id).toSet();
-      final staleState = ref
-          .read(extensionStateProvider.notifier)
-          .getStaleKeys(installedIds);
-      final staleSecureState = ref
-          .read(extensionSecureStateProvider.notifier)
-          .getStaleKeys(installedIds);
+      final extensionState = ref.read(extensionStateRepositoryProvider);
+      final staleState = extensionState.staleSourceIds(installedIds);
+      final staleSecureState = extensionState.staleSourceIds(
+        installedIds,
+        secure: true,
+      );
 
       final historyBox = store.box<HistoryLink>();
       final validUrls = historyBox.getAll().map((e) => e.url).toSet();
@@ -149,12 +149,9 @@ class PruneExtensionDialog extends HookConsumerWidget {
                   if (confirmed != true) return;
 
                   // Perform pruning
-                  ref
-                      .read(extensionStateProvider.notifier)
-                      .pruneKeys(staleState);
-                  ref
-                      .read(extensionSecureStateProvider.notifier)
-                      .pruneKeys(staleSecureState);
+                  ref.read(extensionStateRepositoryProvider)
+                    ..prune(staleState)
+                    ..prune(staleSecureState, secure: true);
                   await ref
                       .read(webReadMarkersProvider.notifier)
                       .pruneKeys(staleReadMarkers);

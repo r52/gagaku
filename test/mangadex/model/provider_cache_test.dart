@@ -20,7 +20,10 @@ void main() {
     setUp(() {
       api = _FakeMangaDexModel();
       container = ProviderContainer(
-        overrides: [mangadexProvider.overrideWithValue(api)],
+        overrides: [
+          mangadexProvider.overrideWithValue(api),
+          mangadexAuthProvider.overrideWithValue(_FakeMangaDexAuth()),
+        ],
       );
     });
 
@@ -416,6 +419,15 @@ CustomList _customList(String id, {required String name}) => CustomList(
   relationships: [],
 );
 
+class _FakeMangaDexAuth implements MangaDexAuth {
+  @override
+  Stream<AuthenticationStatus> get status =>
+      Stream.value(AuthenticationStatus.authenticated);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _FakeMangaDexModel implements MangaDexModel {
   final User user = User(id: 'user-1');
   final Map<String, MangaStatistics> mangaStatistics = {};
@@ -431,10 +443,6 @@ class _FakeMangaDexModel implements MangaDexModel {
   int userLibraryRequests = 0;
   Completer<void>? statisticsGate;
   Object? statisticsError;
-
-  @override
-  Stream<AuthenticationStatus> get authenticationStatus =>
-      Stream.value(AuthenticationStatus.authenticated);
 
   @override
   Future<User> getLoggedUser() async => user;

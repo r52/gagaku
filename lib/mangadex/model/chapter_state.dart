@@ -26,7 +26,7 @@ class ReadChapters extends _$ReadChapters {
       return {};
     }
 
-    final api = ref.watch(mangadexProvider);
+    final api = ref.read(mangadexProvider);
     final map = await api.fetchReadChapters(mangas);
 
     // Ensure all requested mangas have an entry in the map
@@ -68,7 +68,7 @@ class ReadChapters extends _$ReadChapters {
       throw StateError('User not logged in');
     }
 
-    final api = ref.watch(mangadexProvider);
+    final api = ref.read(mangadexProvider);
     final oldstate = await future;
 
     bool result = await api.setChaptersRead(manga, read: read, unread: unread);

@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:gagaku/model/model.dart';
+import 'package:gagaku/model/singleton_row.dart';
 import 'package:gagaku/reader/model/types.dart';
 import 'package:objectbox/objectbox.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -67,44 +68,27 @@ class ReaderConfig with _$ReaderConfig {
 
 @riverpod
 class ReaderSettings extends _$ReaderSettings {
-  ReaderConfig _fetch() {
-    final box = GagakuData().store.box<ReaderConfig>();
-    final query = box.query().build();
+  Box<ReaderConfig> get _box => GagakuData().store.box<ReaderConfig>();
 
-    ReaderConfig? cfg;
-    cfg = query.findUnique();
-    query.close();
+  @override
+  ReaderConfig build() {
+    final cfg = loadSingletonRow(_box, ReaderConfig.new);
 
-    if (cfg == null) {
-      cfg = ReaderConfig();
-      box.put(cfg);
-    }
+    watchSingletonRow(ref, _box, (row) {
+      if (!jsonEquals(row.toJson(), state.toJson())) {
+        state = row;
+      }
+    });
 
     return cfg;
   }
 
-  @override
-  ReaderConfig build() {
-    return _fetch();
-  }
-
   ReaderConfig save(ReaderConfig update) {
-    final box = GagakuData().store.box<ReaderConfig>();
-
     if (update.dbid == 0) {
-      final query = box.query().build();
-      final cfg = query.findUnique();
-      query.close();
-
-      if (cfg != null) {
-        update.dbid = cfg.dbid;
-      }
+      update.dbid = state.dbid;
     }
 
-    state = update;
-
-    box.put(update);
-
-    return update;
+    _box.put(update);
+    return state = update;
   }
 }

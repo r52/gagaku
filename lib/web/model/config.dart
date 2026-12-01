@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:gagaku/model/model.dart';
+import 'package:gagaku/model/singleton_row.dart';
 import 'package:gagaku/objectbox.g.dart' show ExtensionStateDB_;
 import 'package:objectbox/objectbox.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -34,27 +35,23 @@ abstract class ExtensionConfig with _$ExtensionConfig {
       _$ExtensionConfigFromJson(json);
 }
 
+// keepAlive: the keepAlive WebUpdateFeedController reads it through
+// updateFeedCategoriesProvider (only_use_keep_alive_inside_keep_alive).
 @Riverpod(keepAlive: true)
 class WebConfig extends _$WebConfig {
-  ExtensionConfig _fetch() {
-    final box = GagakuData().store.box<ExtensionConfig>();
-    final query = box.query().build();
-
-    ExtensionConfig? cfg;
-    cfg = query.findUnique();
-    query.close();
-
-    if (cfg == null) {
-      cfg = ExtensionConfig();
-      box.put(cfg);
-    }
-
-    return cfg;
-  }
+  Box<ExtensionConfig> get _box => GagakuData().store.box<ExtensionConfig>();
 
   @override
   ExtensionConfig build() {
-    return _fetch();
+    final cfg = loadSingletonRow(_box, ExtensionConfig.new);
+
+    watchSingletonRow(ref, _box, (row) {
+      if (!jsonEquals(row.toJson(), state.toJson())) {
+        state = row;
+      }
+    });
+
+    return cfg;
   }
 
   ExtensionConfig saveWith({
@@ -76,32 +73,16 @@ class WebConfig extends _$WebConfig {
       update = update.copyWith(pauseTrackerUpdates: pauseTrackerUpdates);
     }
 
-    state = update;
-
-    final box = GagakuData().store.box<ExtensionConfig>();
-    box.put(update);
-
-    return update;
+    return save(update);
   }
 
   ExtensionConfig save(ExtensionConfig update) {
-    final box = GagakuData().store.box<ExtensionConfig>();
-
     if (update.dbid == 0) {
-      final query = box.query().build();
-      final cfg = query.findUnique();
-      query.close();
-
-      if (cfg != null) {
-        update.dbid = cfg.dbid;
-      }
+      update.dbid = state.dbid;
     }
 
-    state = update;
-
-    box.put(update);
-
-    return update;
+    _box.put(update);
+    return state = update;
   }
 }
 
@@ -130,150 +111,94 @@ class ExtensionStateDB {
 }
 
 @Riverpod(keepAlive: true)
-class ExtensionState extends _$ExtensionState {
-  ExtensionStateDB _fetch() {
-    final box = GagakuData().store.box<ExtensionStateDB>();
+ExtensionStateRepository extensionStateRepository(Ref ref) =>
+    ExtensionStateRepository(GagakuData().store);
 
-    final query = box.query(ExtensionStateDB_.secure.equals(false)).build();
+/// Per-extension state that extensions save through Paperback's
+/// `getState`/`setState` and `getSecureState`/`setSecureState`.
+///
+/// Each kind is one [ExtensionStateDB] row, keyed by source id. Every call
+/// reads the row, so writes from imports are visible immediately. Extensions
+/// keep their own copy and read it from here only when their runtime starts.
+///
+/// Secure state is synced and backed up like the rest, on purpose, so that
+/// extensions stay logged in across devices.
+class ExtensionStateRepository {
+  ExtensionStateRepository(this._store);
 
-    ExtensionStateDB? db;
+  final Store _store;
 
-    db = query.findUnique();
-    query.close();
+  Box<ExtensionStateDB> get _box => _store.box<ExtensionStateDB>();
 
-    if (db == null) {
-      db = ExtensionStateDB(secure: false);
-      box.put(db);
-    }
-
-    return db;
-  }
-
-  @override
-  ExtensionStateDB build() {
-    return _fetch();
-  }
-
-  dynamic getExtensionState(String sourceId) {
-    final result = state.state[sourceId];
-    return result;
-  }
-
-  void setExtensionState(String sourceId, dynamic data) {
-    state.state[sourceId] = data;
-
-    final box = GagakuData().store.box<ExtensionStateDB>();
-    box.put(state);
-  }
-
-  void resetAllState(String sourceId) {
-    state.state.remove(sourceId);
-
-    final box = GagakuData().store.box<ExtensionStateDB>();
-    box.put(state);
-  }
-
-  void clearAll() {
-    state.state.clear();
-
-    final box = GagakuData().store.box<ExtensionStateDB>();
-    box.put(state);
-  }
-
-  void migrate(String oldId, String newId) {
-    if (state.state.containsKey(oldId)) {
-      state.state[newId] = state.state.remove(oldId)!;
-      final box = GagakuData().store.box<ExtensionStateDB>();
-      box.put(state);
+  /// The stored row, or a new unsaved one.
+  ExtensionStateDB _row(bool secure) {
+    final query = _box.query(ExtensionStateDB_.secure.equals(secure)).build();
+    try {
+      return query.findUnique() ?? ExtensionStateDB(secure: secure);
+    } finally {
+      query.close();
     }
   }
 
-  List<String> getStaleKeys(Set<String> validIds) {
-    return state.state.keys.where((k) => !validIds.contains(k)).toList();
-  }
-
-  void pruneKeys(List<String> staleKeys) {
-    bool updated = false;
-    for (final key in staleKeys) {
-      if (state.state.containsKey(key)) {
-        state.state.remove(key);
-        updated = true;
+  /// Applies [edit] to the row and saves it if [edit] returns true.
+  void _update(bool secure, bool Function(ExtensionStateMap state) edit) {
+    _store.runInTransaction(TxMode.write, () {
+      final row = _row(secure);
+      if (edit(row.state)) {
+        _box.put(row);
       }
-    }
-    if (updated) {
-      final box = GagakuData().store.box<ExtensionStateDB>();
-      box.put(state);
-    }
-  }
-}
-
-@Riverpod(keepAlive: true)
-class ExtensionSecureState extends _$ExtensionSecureState {
-  ExtensionStateDB _fetch() {
-    final box = GagakuData().store.box<ExtensionStateDB>();
-
-    final query = box.query(ExtensionStateDB_.secure.equals(true)).build();
-
-    ExtensionStateDB? db;
-
-    db = query.findUnique();
-    query.close();
-
-    if (db == null) {
-      db = ExtensionStateDB(secure: true);
-      box.put(db);
-    }
-
-    return db;
+    });
   }
 
-  @override
-  ExtensionStateDB build() {
-    return _fetch();
-  }
+  dynamic get(String sourceId, {bool secure = false}) =>
+      _row(secure).state[sourceId];
 
-  dynamic getExtensionState(String sourceId) {
-    final result = state.state[sourceId];
-    return result;
-  }
+  void set(String sourceId, dynamic data, {bool secure = false}) =>
+      _update(secure, (state) {
+        state[sourceId] = data;
+        return true;
+      });
 
-  void setExtensionState(String sourceId, dynamic data) {
-    state.state[sourceId] = data;
+  /// Paperback's `resetAllState`. It does not touch secure state.
+  void reset(String sourceId) =>
+      _update(false, (state) => state.remove(sourceId) != null);
 
-    final box = GagakuData().store.box<ExtensionStateDB>();
-    box.put(state);
-  }
-
+  /// Clears both kinds of state for every extension.
   void clearAll() {
-    state.state.clear();
-
-    final box = GagakuData().store.box<ExtensionStateDB>();
-    box.put(state);
+    for (final secure in [false, true]) {
+      _update(secure, (state) {
+        final changed = state.isNotEmpty;
+        state.clear();
+        return changed;
+      });
+    }
   }
 
+  /// Moves both kinds of state from [oldId] to [newId].
   void migrate(String oldId, String newId) {
-    if (state.state.containsKey(oldId)) {
-      state.state[newId] = state.state.remove(oldId)!;
-      final box = GagakuData().store.box<ExtensionStateDB>();
-      box.put(state);
+    for (final secure in [false, true]) {
+      _update(secure, (state) {
+        if (!state.containsKey(oldId)) {
+          return false;
+        }
+        state[newId] = state.remove(oldId)!;
+        return true;
+      });
     }
   }
 
-  List<String> getStaleKeys(Set<String> validIds) {
-    return state.state.keys.where((k) => !validIds.contains(k)).toList();
-  }
+  /// Source ids with stored state that are not in [validIds].
+  List<String> staleSourceIds(Set<String> validIds, {bool secure = false}) => [
+    for (final id in _row(secure).state.keys)
+      if (!validIds.contains(id)) id,
+  ];
 
-  void pruneKeys(List<String> staleKeys) {
-    bool updated = false;
-    for (final key in staleKeys) {
-      if (state.state.containsKey(key)) {
-        state.state.remove(key);
-        updated = true;
-      }
-    }
-    if (updated) {
-      final box = GagakuData().store.box<ExtensionStateDB>();
-      box.put(state);
-    }
-  }
+  void prune(Iterable<String> sourceIds, {bool secure = false}) =>
+      _update(secure, (state) {
+        var changed = false;
+        for (final id in sourceIds) {
+          changed = state.remove(id) != null || changed;
+        }
+        return changed;
+      });
 }

@@ -168,7 +168,7 @@ class WebSourceHistoryPage extends HookConsumerWidget {
                     );
 
                     if (result == true) {
-                      WebHistoryManager().clear();
+                      ref.read(webHistoryRepositoryProvider).clear();
                     }
                   },
                   icon: const Icon(Icons.clear_all),

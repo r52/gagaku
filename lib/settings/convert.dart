@@ -458,7 +458,8 @@ base class GagakuBackupDataV1 extends GagakuBackupBase {
     final lists = listbox.getAll();
 
     final favlists = lists.where((e) => e.id != historyListUUID).toList();
-    final historylist = lists.firstWhere((e) => e.id == historyListUUID);
+    // Absent until history is first written.
+    final historylist = lists.where((e) => e.id == historyListUUID).firstOrNull;
 
     // cfg
     final cfg = WebSourceConfig(
@@ -471,7 +472,10 @@ base class GagakuBackupDataV1 extends GagakuBackupBase {
     data[_webConfigKey] = cfg.toJson();
 
     // history
-    data[_webhistoryKey] = historylist.list.map((i) => i.toJson()).toList();
+    data[_webhistoryKey] = [
+      for (final link in historylist?.list ?? const <HistoryLink>[])
+        link.toJson(),
+    ];
 
     // fav lists
     data[_webfavoritesKey] = {
@@ -720,10 +724,13 @@ base class GagakuBackupDataV2 extends GagakuBackupBase {
     final lists = listbox.getAll();
 
     final favlists = lists.where((e) => e.id != historyListUUID).toList();
-    final historylist = lists.firstWhere((e) => e.id == historyListUUID);
+    // Absent until history is first written.
+    final historylist = lists.where((e) => e.id == historyListUUID).firstOrNull;
 
     // history
-    data[_webhistoryKey] = historylist.list.map((i) => i.url).toList();
+    data[_webhistoryKey] = [
+      for (final link in historylist?.list ?? const <HistoryLink>[]) link.url,
+    ];
 
     // fav lists
     data[_webfavoritesKey] = favlists

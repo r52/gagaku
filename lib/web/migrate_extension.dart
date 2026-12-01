@@ -154,10 +154,7 @@ class MigrateExtensionDialog extends HookConsumerWidget {
 
                   // 2. Migrate ExtensionState
                   ref
-                      .read(extensionStateProvider.notifier)
-                      .migrate(oldId.value!, newId.value!);
-                  ref
-                      .read(extensionSecureStateProvider.notifier)
+                      .read(extensionStateRepositoryProvider)
                       .migrate(oldId.value!, newId.value!);
 
                   // 3. Migrate WebReadMarkers

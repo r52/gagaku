@@ -36,10 +36,15 @@ class ReadMarkersDB {
   ReadMarkersDB({this.dbid = 0, Map<String, Set<String>>? markers})
     : markers = markers ?? {};
 
+  /// Copies the marker sets too, so editing the copy leaves this one intact.
   ReadMarkersDB copyWith({int? dbid, Map<String, Set<String>>? markers}) {
     return ReadMarkersDB(
       dbid: dbid ?? this.dbid,
-      markers: markers ?? Map.of(this.markers),
+      markers:
+          markers ??
+          {
+            for (final e in this.markers.entries) e.key: {...e.value},
+          },
     );
   }
 }

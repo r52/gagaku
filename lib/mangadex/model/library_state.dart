@@ -1,7 +1,7 @@
 part of 'model.dart';
 
 @riverpod
-class UserLibrary extends _$UserLibrary with AutoDisposeExpiryMix {
+class UserLibrary extends _$UserLibrary {
   @override
   Future<Map<String, MangaReadingStatus>> build(String? userId) async {
     if (userId == null) {
@@ -11,7 +11,7 @@ class UserLibrary extends _$UserLibrary with AutoDisposeExpiryMix {
     final api = ref.watch(mangadexProvider);
     final library = await api.fetchUserLibrary(userId);
 
-    disposeAfter(const Duration(minutes: 5));
+    ref.disposeAfter(const Duration(minutes: 5), debugLabel: '$runtimeType');
 
     return library;
   }
@@ -36,7 +36,7 @@ class UserLibrary extends _$UserLibrary with AutoDisposeExpiryMix {
 
   /// Clears the list and refetch from the beginning
   Future<void> clear() async {
-    final api = ref.watch(mangadexProvider);
+    final api = ref.read(mangadexProvider);
     await api.invalidateAll('UserLibrary');
 
     ref.invalidateSelf();
@@ -44,7 +44,7 @@ class UserLibrary extends _$UserLibrary with AutoDisposeExpiryMix {
 }
 
 @riverpod
-class ReadingStatus extends _$ReadingStatus with AutoDisposeExpiryMix {
+class ReadingStatus extends _$ReadingStatus {
   @override
   Future<MangaReadingStatus?> build(Manga manga) async {
     final me = await ref.watch(loggedUserProvider.future);
@@ -56,7 +56,7 @@ class ReadingStatus extends _$ReadingStatus with AutoDisposeExpiryMix {
     final api = ref.watch(mangadexProvider);
     final status = await api.getMangaReadingStatus(manga);
 
-    disposeAfter(const Duration(minutes: 5));
+    ref.disposeAfter(const Duration(minutes: 5), debugLabel: '$runtimeType');
 
     return status;
   }
@@ -68,7 +68,7 @@ class ReadingStatus extends _$ReadingStatus with AutoDisposeExpiryMix {
       throw StateError('User not logged in');
     }
 
-    final api = ref.watch(mangadexProvider);
+    final api = ref.read(mangadexProvider);
 
     MangaReadingStatus? resolved = status == MangaReadingStatus.remove
         ? null
@@ -93,7 +93,7 @@ class ReadingStatus extends _$ReadingStatus with AutoDisposeExpiryMix {
 final readingStatusMutation = Mutation<bool>();
 
 @riverpod
-class FollowingStatus extends _$FollowingStatus with AutoDisposeExpiryMix {
+class FollowingStatus extends _$FollowingStatus {
   @override
   Future<bool> build(Manga manga) async {
     final me = await ref.watch(loggedUserProvider.future);
@@ -105,7 +105,7 @@ class FollowingStatus extends _$FollowingStatus with AutoDisposeExpiryMix {
     final api = ref.watch(mangadexProvider);
     final status = await api.getMangaFollowing(manga);
 
-    disposeAfter(const Duration(minutes: 5));
+    ref.disposeAfter(const Duration(minutes: 5), debugLabel: '$runtimeType');
 
     return status;
   }
@@ -117,7 +117,7 @@ class FollowingStatus extends _$FollowingStatus with AutoDisposeExpiryMix {
       throw StateError('User not logged in');
     }
 
-    final api = ref.watch(mangadexProvider);
+    final api = ref.read(mangadexProvider);
 
     bool success = await api.setMangaFollowing(manga, following);
     if (success) {

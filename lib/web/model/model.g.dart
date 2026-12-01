@@ -263,6 +263,116 @@ final class WebLinkResolverProvider
 
 String _$webLinkResolverHash() => r'0439168440a9e61a371e5f191757c9f6921b90b1';
 
+/// The favorites lists, kept current with ObjectBox, including writes from
+/// sync imports and backup restores.
+
+@ProviderFor(WebFavorites)
+final webFavoritesProvider = WebFavoritesProvider._();
+
+/// The favorites lists, kept current with ObjectBox, including writes from
+/// sync imports and backup restores.
+final class WebFavoritesProvider
+    extends $NotifierProvider<WebFavorites, WebFavoritesState> {
+  /// The favorites lists, kept current with ObjectBox, including writes from
+  /// sync imports and backup restores.
+  WebFavoritesProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'webFavoritesProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$webFavoritesHash();
+
+  @$internal
+  @override
+  WebFavorites create() => WebFavorites();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(WebFavoritesState value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<WebFavoritesState>(value),
+    );
+  }
+}
+
+String _$webFavoritesHash() => r'f5cea965aecc6406e282f397f1976aee261907ee';
+
+/// The favorites lists, kept current with ObjectBox, including writes from
+/// sync imports and backup restores.
+
+abstract class _$WebFavorites extends $Notifier<WebFavoritesState> {
+  WebFavoritesState build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<WebFavoritesState, WebFavoritesState>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<WebFavoritesState, WebFavoritesState>,
+              WebFavoritesState,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
+@ProviderFor(webHistoryRepository)
+final webHistoryRepositoryProvider = WebHistoryRepositoryProvider._();
+
+final class WebHistoryRepositoryProvider
+    extends
+        $FunctionalProvider<
+          WebHistoryRepository,
+          WebHistoryRepository,
+          WebHistoryRepository
+        >
+    with $Provider<WebHistoryRepository> {
+  WebHistoryRepositoryProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'webHistoryRepositoryProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$webHistoryRepositoryHash();
+
+  @$internal
+  @override
+  $ProviderElement<WebHistoryRepository> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  WebHistoryRepository create(Ref ref) {
+    return webHistoryRepository(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(WebHistoryRepository value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<WebHistoryRepository>(value),
+    );
+  }
+}
+
+String _$webHistoryRepositoryHash() =>
+    r'c926001781e78e2d488fc4586f6cca414fb7f037';
+
 @ProviderFor(WebReadMarkers)
 final webReadMarkersProvider = WebReadMarkersProvider._();
 
@@ -287,7 +397,7 @@ final class WebReadMarkersProvider
   WebReadMarkers create() => WebReadMarkers();
 }
 
-String _$webReadMarkersHash() => r'2a2a11ce395499e75ba71b9381d78d32c91c2c86';
+String _$webReadMarkersHash() => r'b9655d05d4b9d495b3302cfb6014f2f790c44bcc';
 
 abstract class _$WebReadMarkers extends $AsyncNotifier<ReadMarkersDB> {
   FutureOr<ReadMarkersDB> build();
@@ -389,7 +499,7 @@ final class ExtensionSourceProvider
   }
 }
 
-String _$extensionSourceHash() => r'49bd5a5a31bc920b82c697b5015164280037e014';
+String _$extensionSourceHash() => r'ed422444f4315b4f1d2d2a79627fc92ea06a18b3';
 
 final class ExtensionSourceFamily extends $Family
     with

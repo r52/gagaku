@@ -3,6 +3,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:gagaku/model/model.dart';
+import 'package:gagaku/model/singleton_row.dart';
 import 'package:gagaku/model/types.dart';
 import 'package:objectbox/objectbox.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -91,60 +92,48 @@ class GagakuConfig with _$GagakuConfig {
 
 @riverpod
 class GagakuSettings extends _$GagakuSettings {
-  GagakuConfig _fetch() {
-    final box = GagakuData().store.box<GagakuConfig>();
-    final query = box.query().build();
+  Box<GagakuConfig> get _box => GagakuData().store.box<GagakuConfig>();
 
-    GagakuConfig? cfg;
-    cfg = query.findUnique();
-    query.close();
+  /// Fills fields that older rows and backups leave empty, saving the row
+  /// when anything changed.
+  void _upgrade(GagakuConfig cfg) {
+    bool updated = false;
 
-    if (cfg == null) {
-      cfg = GagakuConfig();
-      box.put(cfg);
-    } else {
-      // Ensure all fields are present (for backward compatibility)
-      bool updated = false;
-
-      if (cfg.updateCheckCooldownHours == 0) {
-        cfg.updateCheckCooldownHours = 24;
-        updated = true;
-      }
-      if (cfg.updateChannel.isEmpty) {
-        cfg.updateChannel = 'stable';
-        updated = true;
-      }
-
-      if (updated) {
-        box.put(cfg);
-      }
+    if (cfg.updateCheckCooldownHours == 0) {
+      cfg.updateCheckCooldownHours = 24;
+      updated = true;
+    }
+    if (cfg.updateChannel.isEmpty) {
+      cfg.updateChannel = 'stable';
+      updated = true;
     }
 
-    return cfg;
+    if (updated) {
+      _box.put(cfg);
+    }
   }
 
   @override
   GagakuConfig build() {
-    return _fetch();
+    final cfg = loadSingletonRow(_box, GagakuConfig.new);
+    _upgrade(cfg);
+
+    watchSingletonRow(ref, _box, (row) {
+      if (!jsonEquals(row.toJson(), state.toJson())) {
+        _upgrade(row);
+        state = row;
+      }
+    });
+
+    return cfg;
   }
 
   GagakuConfig save(GagakuConfig update) {
-    final box = GagakuData().store.box<GagakuConfig>();
-
     if (update.dbid == 0) {
-      final query = box.query().build();
-      final cfg = query.findUnique();
-      query.close();
-
-      if (cfg != null) {
-        update.dbid = cfg.dbid;
-      }
+      update.dbid = state.dbid;
     }
 
-    state = update;
-
-    box.put(update);
-
-    return update;
+    _box.put(update);
+    return state = update;
   }
 }

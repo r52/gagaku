@@ -20,41 +20,33 @@ class LoggedUser extends _$LoggedUser {
 @Riverpod(keepAlive: true)
 class AuthControl extends _$AuthControl {
   @override
-  Stream<AuthenticationStatus> build() async* {
-    final api = ref.watch(mangadexProvider);
-
-    await for (final status in api.authenticationStatus) {
-      yield status;
-    }
-  }
+  Stream<AuthenticationStatus> build() =>
+      ref.watch(mangadexAuthProvider).status;
 
   Future<bool> login(
     String user,
     String pass,
     String clientId,
     String clientSecret,
-  ) async {
-    final api = ref.watch(mangadexProvider);
-    final result = await api.authenticate(user, pass, clientId, clientSecret);
+  ) => ref
+      .read(mangadexAuthProvider)
+      .authenticate(user, pass, clientId, clientSecret);
 
-    return result;
-  }
-
+  /// Logs out, then drops per-user data that would otherwise outlive the
+  /// session.
+  ///
+  /// Status providers watch [loggedUserProvider] and clear themselves. The
+  /// user-keyed lists and library are autoDispose, and the UI moves to the
+  /// `null` user's entries. The cached library and follows feed are dropped
+  /// from the response cache. [ReadChapters] is keepAlive; it rebuilds
+  /// empty, without a request.
   Future<void> logout() async {
-    final api = ref.watch(mangadexProvider);
+    await ref.read(mangadexAuthProvider).logout();
 
-    // Invalidate stuff
+    final api = ref.read(mangadexProvider);
     await api.invalidateAll(MangaDexFeeds.library.key);
-    ref.invalidate(userLibraryProvider);
-    ref.invalidate(readChaptersProvider);
-    ref.invalidate(ratingsProvider);
-    ref.invalidate(userListsProvider);
-    ref.invalidate(followedListsProvider);
-    ref.invalidate(readingStatusProvider);
-    ref.invalidate(followingStatusProvider);
     await api.invalidateAll(MangaDexFeeds.latestChapters.key);
-
-    await api.logout();
+    ref.invalidate(readChaptersProvider);
   }
 }
 

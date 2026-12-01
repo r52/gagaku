@@ -7,6 +7,7 @@ import 'package:gagaku/web/model/model.dart';
 import 'package:gagaku/web/model/types.dart';
 import 'package:gagaku/web/settings.dart';
 import 'package:gagaku/web/widgets.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 void main() {
   late Store store;
@@ -83,10 +84,12 @@ void main() {
     );
 
     await tester.pumpWidget(
-      TranslationProvider(
-        child: MaterialApp(
-          home: Scaffold(
-            body: Center(child: FavoritesButton(link: link)),
+      ProviderScope(
+        child: TranslationProvider(
+          child: MaterialApp(
+            home: Scaffold(
+              body: Center(child: FavoritesButton(link: link)),
+            ),
           ),
         ),
       ),
@@ -117,8 +120,11 @@ void main() {
     expect(categories.single.name, 'Reading');
     expect(categories.single.list.map((item) => item.url), [link.url]);
 
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(FavoritesButton)),
+    );
     for (var attempt = 0; attempt < 100; attempt++) {
-      if (WebFavoritesManager().getFavoritedListIdsOfLink(link).isNotEmpty) {
+      if (container.read(webFavoritesProvider).listIdsOf(link).isNotEmpty) {
         break;
       }
       await tester.runAsync(
@@ -127,7 +133,7 @@ void main() {
       await tester.pump();
     }
 
-    expect(WebFavoritesManager().getFavoritedListIdsOfLink(link), isNotEmpty);
+    expect(container.read(webFavoritesProvider).listIdsOf(link), isNotEmpty);
     await tester.pump();
     expect(find.byIcon(Icons.favorite), findsOneWidget);
   });

@@ -113,15 +113,17 @@ Future<ResolvedWebChapter> resolveWebChapter(
     throw InvalidDataException('Invalid WebManga link. Data not found.');
   }
 
-  await WebHistoryManager().record(
-    HistoryLink.fromSeries(
-      title: manga.title,
-      cover: manga.cover,
-      series: series,
-      lastAccessed: DateTime.now(),
-    ),
-    preserveHistory: ref.read(webConfigProvider).preserveHistory,
-  );
+  await ref
+      .read(webHistoryRepositoryProvider)
+      .record(
+        HistoryLink.fromSeries(
+          title: manga.title,
+          cover: manga.cover,
+          series: series,
+          lastAccessed: DateTime.now(),
+        ),
+        preserveHistory: ref.read(webConfigProvider).preserveHistory,
+      );
 
   final chapter = manga.getChapter(chapterRef.chapterId);
   if (chapter == null) {
