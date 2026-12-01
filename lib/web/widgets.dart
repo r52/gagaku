@@ -377,7 +377,7 @@ class WebMangaListViewSliver extends ConsumerWidget {
                       tooltip: tr.mangaActions.removeHistory,
                       icon: const Icon(Icons.delete, color: Colors.red),
                       onPressed: () async {
-                        WebHistoryManager().remove(item);
+                        ref.read(webHistoryRepositoryProvider).remove(item);
                       },
                     ),
                   ],
@@ -457,7 +457,7 @@ class WebMangaListViewSliver extends ConsumerWidget {
                       tooltip: tr.mangaActions.removeHistory,
                       icon: const Icon(Icons.delete, color: Colors.red),
                       onPressed: () async {
-                        WebHistoryManager().remove(item);
+                        ref.read(webHistoryRepositoryProvider).remove(item);
                       },
                     )
                   : null,
@@ -606,7 +606,7 @@ class GridMangaItem extends HookConsumerWidget {
                 if (showRemoveButton)
                   MenuItemButton(
                     onPressed: () async {
-                      WebHistoryManager().remove(link);
+                      ref.read(webHistoryRepositoryProvider).remove(link);
                     },
                     leadingIcon: Icon(
                       Icons.delete,
@@ -666,21 +666,22 @@ class GridMangaItem extends HookConsumerWidget {
   }
 }
 
-class FavoritesButton extends HookWidget {
+class FavoritesButton extends ConsumerWidget {
   const FavoritesButton({super.key, required this.link, this.borderRadius});
 
   final HistoryLink link;
   final BorderRadiusGeometry? borderRadius;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final tr = context.t;
     final theme = Theme.of(context);
 
-    final manager = useListenable(WebFavoritesManager());
-    final favorites = manager.state;
+    final state = ref.watch(webFavoritesProvider);
+    final favorites = state.lists;
+    final manager = ref.read(webFavoritesProvider.notifier);
 
-    final favList = manager.getFavoritedListIdsOfLink(link);
+    final favList = state.listIdsOf(link);
     final isFavorited = favList.isNotEmpty;
 
     final menuChildren = <Widget>[
@@ -736,15 +737,13 @@ class FavoritesButton extends HookWidget {
                   ? const CircleBorder()
                   : RoundedRectangleBorder(borderRadius: borderRadius!),
             ),
-            onPressed: !manager.hasData
-                ? null
-                : () {
-                    if (controller.isOpen) {
-                      controller.close();
-                    } else {
-                      controller.open();
-                    }
-                  },
+            onPressed: () {
+              if (controller.isOpen) {
+                controller.close();
+              } else {
+                controller.open();
+              }
+            },
             icon: child!,
           ),
         );

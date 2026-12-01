@@ -66,7 +66,7 @@ final class ResolveWebChapterProvider
   }
 }
 
-String _$resolveWebChapterHash() => r'effdde6edcc5cfd7cc2e85debc3b27f234b0580e';
+String _$resolveWebChapterHash() => r'0c90fa441af9095ce3406c81281fa2c22c1ed0e2';
 
 final class ResolveWebChapterFamily extends $Family
     with

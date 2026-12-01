@@ -259,14 +259,14 @@ void main() {
         );
 
         await expectLater(
-          WebHistoryManager().record(link, preserveHistory: false),
+          WebHistoryRepository(store).record(link, preserveHistory: false),
           throwsArgumentError,
         );
       },
     );
 
     test('history recording applies the preserve-history policy', () async {
-      final manager = WebHistoryManager();
+      final manager = WebHistoryRepository(store);
       final recorded = HistoryLink.fromSeries(
         title: 'Recorded',
         series: const WebSeriesRef.extension(

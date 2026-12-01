@@ -298,69 +298,55 @@ class ExtensionChapterContent {
   final String? sourceBaseUrl;
 }
 
-class WebFavoritesManager extends ChangeNotifier {
-  static final WebFavoritesManager _instance = WebFavoritesManager._internal();
+/// The favorites lists, in display order, and which lists hold each link.
+@immutable
+class WebFavoritesState {
+  const WebFavoritesState._(this.lists, this._listIdsByUrl);
 
-  List<WebFavoritesList> state = [];
-  bool hasData = false;
-  late StreamSubscription<Query<WebFavoritesList>> _sub;
-
-  final Map<String, Set<int>> _linkToFavoritesMap = {};
-
-  WebFavoritesManager._internal() {
-    final box = GagakuData().store.box<WebFavoritesList>();
-    final stream = box
-        .query(WebFavoritesList_.id.notEquals(historyListUUID))
-        .order(WebFavoritesList_.sortOrder)
-        .watch(triggerImmediately: true);
-
-    _sub = stream.listen((query) {
-      _setState(query.find());
-    });
-  }
-
-  void _setState(List<WebFavoritesList> favorites) {
-    state = favorites;
-    _rebuildLookupMap();
-    hasData = true;
-    notifyListeners();
-  }
-
-  void _refreshState() {
-    final box = GagakuData().store.box<WebFavoritesList>();
-    final query = box
-        .query(WebFavoritesList_.id.notEquals(historyListUUID))
-        .order(WebFavoritesList_.sortOrder)
-        .build();
-    _setState(query.find());
-    query.close();
-  }
-
-  void _rebuildLookupMap() {
-    _linkToFavoritesMap.clear();
-    for (final favList in state) {
-      for (final link in favList.list) {
-        if (!_linkToFavoritesMap.containsKey(link.url)) {
-          _linkToFavoritesMap[link.url] = {};
-        }
-
-        _linkToFavoritesMap[link.url]!.add(favList.dbid);
+  factory WebFavoritesState.of(List<WebFavoritesList> lists) {
+    final listIdsByUrl = <String, Set<int>>{};
+    for (final list in lists) {
+      for (final link in list.list) {
+        (listIdsByUrl[link.url] ??= {}).add(list.dbid);
       }
     }
+
+    return WebFavoritesState._(List.unmodifiable(lists), listIdsByUrl);
   }
 
-  Set<int> getFavoritedListIdsOfLink(HistoryLink link) {
-    return UnmodifiableSetView(_linkToFavoritesMap[link.url] ?? {});
-  }
+  final List<WebFavoritesList> lists;
+  final Map<String, Set<int>> _listIdsByUrl;
+
+  /// Database ids of the lists that hold [link].
+  Set<int> listIdsOf(HistoryLink link) =>
+      UnmodifiableSetView(_listIdsByUrl[link.url] ?? const {});
+}
+
+/// The favorites lists, kept current with ObjectBox, including writes from
+/// sync imports and backup restores.
+@Riverpod(keepAlive: true)
+class WebFavorites extends _$WebFavorites {
+  static QueryBuilder<WebFavoritesList> _listsQuery(Store store) => store
+      .box<WebFavoritesList>()
+      .query(WebFavoritesList_.id.notEquals(historyListUUID))
+      .order(WebFavoritesList_.sortOrder);
 
   @override
-  void dispose() {
-    _sub.cancel();
-    super.dispose();
-  }
+  WebFavoritesState build() {
+    final store = GagakuData().store;
 
-  factory WebFavoritesManager() {
-    return _instance;
+    // Subscribed before the first read so that no write is missed in between.
+    final subscription = _listsQuery(store).watch().listen((query) {
+      state = WebFavoritesState.of(query.find());
+    });
+    ref.onDispose(subscription.cancel);
+
+    final query = _listsQuery(store).build();
+    try {
+      return WebFavoritesState.of(query.find());
+    } finally {
+      query.close();
+    }
   }
 
   Future<void> add(WebFavoritesList list, HistoryLink link) async {
@@ -382,7 +368,6 @@ class WebFavoritesManager extends ChangeNotifier {
       list.list.add(link);
       listBox.put(list);
     }, null);
-    _refreshState();
   }
 
   Future<void> remove(WebFavoritesList list, HistoryLink link) async {
@@ -393,7 +378,6 @@ class WebFavoritesManager extends ChangeNotifier {
       list.list.remove(link);
       listBox.put(list);
     }, null);
-    _refreshState();
   }
 
   Future<void> removeFromAll(HistoryLink link) async {
@@ -401,11 +385,9 @@ class WebFavoritesManager extends ChangeNotifier {
       final listBox = store.box<WebFavoritesList>();
       link.resolveDb(store: store);
 
-      final listQuery = listBox
-          .query(WebFavoritesList_.id.notEquals(historyListUUID))
-          .order(WebFavoritesList_.sortOrder)
-          .build();
+      final listQuery = _listsQuery(store).build();
       final lists = listQuery.find();
+      listQuery.close();
 
       for (final l in lists) {
         l.list.remove(link);
@@ -413,52 +395,60 @@ class WebFavoritesManager extends ChangeNotifier {
 
       listBox.putMany(lists);
     }, null);
-    _refreshState();
   }
 }
 
-class WebHistoryManager {
-  static final WebHistoryManager _instance = WebHistoryManager._internal();
+@Riverpod(keepAlive: true)
+WebHistoryRepository webHistoryRepository(Ref ref) =>
+    WebHistoryRepository(GagakuData().store);
 
-  static const _numItems = 250;
+/// Reads and writes the extension history list.
+///
+/// The history list is a [WebFavoritesList] with the id [historyListUUID]. It
+/// is created by the first write that needs it.
+class WebHistoryRepository {
+  const WebHistoryRepository(this._store);
 
-  WebHistoryManager._internal() {
-    final store = GagakuData().store;
-    final listBox = store.box<WebFavoritesList>();
+  static const maxItems = 250;
 
-    final query = listBox
+  final Store _store;
+
+  /// Returns the stored history list, or a new unsaved one.
+  ///
+  /// Static so that transaction callbacks sent to another isolate do not
+  /// capture the repository.
+  static WebFavoritesList _historyList(Store store) {
+    final query = store
+        .box<WebFavoritesList>()
         .query(WebFavoritesList_.id.equals(historyListUUID))
         .build();
-
-    WebFavoritesList? historyList;
-    historyList = query.findUnique();
-    query.close();
-
-    if (historyList == null) {
-      historyList = WebFavoritesList(
-        id: historyListUUID,
-        name: 'extension_history',
-      );
-      listBox.put(historyList);
+    try {
+      return query.findUnique() ??
+          WebFavoritesList(id: historyListUUID, name: 'extension_history');
+    } finally {
+      query.close();
     }
   }
 
-  factory WebHistoryManager() {
-    return _instance;
+  /// Keeps the [maxItems] most recently accessed links.
+  static void _trim(WebFavoritesList list) {
+    if (list.list.length <= maxItems) {
+      return;
+    }
+
+    // Newest first: lastAccessCompare orders oldest (and undated) first.
+    final items = list.list.toList()
+      ..sort((a, b) => HistoryLink.lastAccessCompare(b, a));
+    for (final item in items.sublist(maxItems)) {
+      list.list.remove(item);
+    }
   }
 
   Future<void> clear() async {
-    await GagakuData().store.runInTransactionAsync(TxMode.write, (store, _) {
-      final listBox = store.box<WebFavoritesList>();
-      final query = listBox
-          .query(WebFavoritesList_.id.equals(historyListUUID))
-          .build();
-
-      final list = query.findUnique()!;
-      query.close();
-
+    await _store.runInTransactionAsync(TxMode.write, (store, _) {
+      final list = _historyList(store);
       list.list.clear();
-      listBox.put(list);
+      store.box<WebFavoritesList>().put(list);
     }, null);
   }
 
@@ -476,7 +466,7 @@ class WebHistoryManager {
       return;
     }
 
-    await GagakuData().store.runInTransactionAsync(TxMode.write, (store, _) {
+    await _store.runInTransactionAsync(TxMode.write, (store, _) {
       link.resolveDb(store: store);
       if (link.dbid > 0) {
         store.box<HistoryLink>().put(link);
@@ -486,19 +476,12 @@ class WebHistoryManager {
 
   Future<void> add(HistoryLink link) async {
     link.requireSeries;
-    await GagakuData().store.runInTransactionAsync(TxMode.write, (store, _) {
-      final listBox = store.box<WebFavoritesList>();
-      final linkBox = store.box<HistoryLink>();
-      final listquery = listBox
-          .query(WebFavoritesList_.id.equals(historyListUUID))
-          .build();
-
-      final list = listquery.findUnique()!;
-      listquery.close();
+    await _store.runInTransactionAsync(TxMode.write, (store, _) {
+      final list = _historyList(store);
 
       // Add/update link
       link.resolveDb(store: store);
-      linkBox.put(link);
+      store.box<HistoryLink>().put(link);
 
       // Add to list
       if (list.list.contains(link)) {
@@ -507,50 +490,20 @@ class WebHistoryManager {
       }
 
       list.list.add(link);
-
-      if (list.list.length > _numItems) {
-        final items = list.list.toList();
-        items.sort(HistoryLink.lastAccessCompare);
-
-        final toRemove = items.sublist(250);
-
-        for (final i in toRemove) {
-          list.list.remove(i);
-        }
-      }
-
-      listBox.put(list);
+      _trim(list);
+      store.box<WebFavoritesList>().put(list);
     }, null);
   }
 
   Future<void> remove(HistoryLink link) async {
-    await GagakuData().store.runInTransactionAsync(TxMode.write, (store, _) {
-      final listBox = store.box<WebFavoritesList>();
-      final query = listBox
-          .query(WebFavoritesList_.id.equals(historyListUUID))
-          .build();
-
-      final list = query.findUnique()!;
-      query.close();
-
+    await _store.runInTransactionAsync(TxMode.write, (store, _) {
+      final list = _historyList(store);
       link.resolveDb(store: store);
 
       if (list.list.contains(link)) {
         list.list.remove(link);
+        store.box<WebFavoritesList>().put(list);
       }
-
-      if (list.list.length > _numItems) {
-        final items = list.list.toList();
-        items.sort(HistoryLink.lastAccessCompare);
-
-        final toRemove = items.sublist(250);
-
-        for (final i in toRemove) {
-          list.list.remove(i);
-        }
-      }
-
-      listBox.put(list);
     }, null);
   }
 }

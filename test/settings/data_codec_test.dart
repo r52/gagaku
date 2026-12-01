@@ -126,6 +126,41 @@ void main() {
       expect(trackerLink.trackedManga.mangaInfo.primaryTitle, 'Tracked Entry');
     });
 
+    test('exports and imports when history was never written', () async {
+      final link = HistoryLink.fromSeries(
+        title: 'Synthetic Favorite',
+        series: const WebSeriesRef.extension(
+          sourceId: 'synthetic-extension',
+          mangaId: 'synthetic-favorite',
+        ),
+      );
+      store.box<HistoryLink>().put(link);
+      store.box<WebFavoritesList>().put(
+        WebFavoritesList(id: 'synthetic-favorites', name: 'Synthetic')
+          ..list.add(link),
+      );
+
+      final exported = await codec.export();
+      expect(exported['web_history'], isEmpty);
+
+      _clearAllEntities(store);
+      await codec.import(exported);
+
+      final lists = store.box<WebFavoritesList>().getAll();
+      expect(
+        lists.singleWhere((list) => list.id == historyListUUID).list,
+        isEmpty,
+      );
+      expect(
+        lists
+            .singleWhere((list) => list.id == 'synthetic-favorites')
+            .list
+            .single
+            .url,
+        link.url,
+      );
+    });
+
     test('rolls back every entity change when import fails', () async {
       store.box<GagakuConfig>().put(GagakuConfig(theme: GagakuTheme.lime));
       store.box<WebSourceInfo>().put(

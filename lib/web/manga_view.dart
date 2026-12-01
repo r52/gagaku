@@ -143,10 +143,12 @@ class WebMangaViewWidget extends HookConsumerWidget {
     };
     useEffect(() {
       Future.delayed(Duration.zero, () async {
-        await WebHistoryManager().record(
-          link,
-          preserveHistory: ref.read(webConfigProvider).preserveHistory,
-        );
+        await ref
+            .read(webHistoryRepositoryProvider)
+            .record(
+              link,
+              preserveHistory: ref.read(webConfigProvider).preserveHistory,
+            );
       });
       return null;
     }, [link]);

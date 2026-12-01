@@ -28,8 +28,9 @@ class WebSourceFavoritesPage extends HookConsumerWidget {
         controller ??
         useScrollController();
 
-    final manager = useListenable(WebFavoritesManager());
-    final categories = manager.state;
+    final categories = ref.watch(
+      webFavoritesProvider.select((favorites) => favorites.lists),
+    );
 
     final tabController = useTabController(
       initialLength: categories.length,
