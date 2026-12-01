@@ -3,12 +3,10 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:objectbox/objectbox.dart';
-import 'package:riverpod/riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:gagaku/model/model.dart';
 import 'package:gagaku/settings/convert.dart';
-import 'package:gagaku/settings/refresh.dart';
 import 'package:gagaku/sync/coordinator.dart';
 import 'package:gagaku/sync/filesystem_store.dart';
 import 'package:gagaku/sync/metadata.dart';
@@ -19,6 +17,12 @@ import 'package:gagaku/sync/saf_store.dart';
 import 'package:gagaku/sync/store.dart';
 
 enum SyncProfileMode { create, join }
+
+/// Called after sync imports a snapshot, with the ids of the extension
+/// sources whose installed-source row or extension state changed.
+typedef SyncDataImported = FutureOr<void> Function(
+  Set<String> changedSourceIds,
+);
 
 const _safBootstrapTimeout = Duration(seconds: 30);
 const _safBootstrapRetryDelay = Duration(milliseconds: 500);
@@ -37,7 +41,8 @@ final class GagakuSyncService extends ChangeNotifier {
   SyncCoordinator? _coordinator;
   _SyncLifecycleObserver? _lifecycleObserver;
   StreamSubscription<SyncCoordinatorStatus>? _statusSubscription;
-  ProviderContainer? _providerContainer;
+  bool _started = false;
+  SyncDataImported? _onDataImported;
   SyncMetadataStore? _metadata;
 
   SyncCoordinator? get coordinator => _coordinator;
@@ -48,8 +53,12 @@ final class GagakuSyncService extends ChangeNotifier {
   Future<SyncLocalState> readState() async =>
       (_metadata ??= HiveSyncMetadataStore(Hive.box(gagakuLocalBox))).read();
 
-  Future<void> start(ProviderContainer providerContainer) async {
-    _providerContainer = providerContainer;
+  /// Starts sync if it is enabled. [onDataImported] runs after every
+  /// successful import, so the app can reload what imports cannot reach on
+  /// their own (running extension runtimes).
+  Future<void> start({SyncDataImported? onDataImported}) async {
+    _started = true;
+    _onDataImported = onDataImported;
     _metadata ??= HiveSyncMetadataStore(Hive.box(gagakuLocalBox));
     if (_coordinator != null) return;
     final state = await _metadata!.read();
@@ -98,8 +107,7 @@ final class GagakuSyncService extends ChangeNotifier {
     required SyncProfileMode mode,
     required String deviceName,
   }) async {
-    final providerContainer = _providerContainer;
-    if (providerContainer == null) {
+    if (!_started) {
       throw StateError('Sync service has not started');
     }
     final previous = await readState();
@@ -157,7 +165,7 @@ final class GagakuSyncService extends ChangeNotifier {
   Future<void> enable() async {
     final state = await readState();
     if (state.enabled) return;
-    if (_providerContainer == null) {
+    if (!_started) {
       throw StateError('Sync service has not started');
     }
     if (!state.hasConfiguration) {
@@ -255,9 +263,8 @@ final class GagakuSyncService extends ChangeNotifier {
     final state = await readState();
     await _stopCoordinator();
     try {
-      return await SyncProfileManager(
-        store: _storeForState(state),
-      ).repair(state.profileId);
+      return await SyncProfileManager(store: _storeForState(state))
+          .repair(state.profileId);
     } finally {
       if (state.enabled && _coordinator == null) {
         await _startConfigured(state);
@@ -269,9 +276,8 @@ final class GagakuSyncService extends ChangeNotifier {
     final state = await readState();
     await _stopCoordinator();
     try {
-      final result = await SyncProfileManager(
-        store: _storeForState(state),
-      ).reset(state.profileId);
+      final result = await SyncProfileManager(store: _storeForState(state))
+          .reset(state.profileId);
       if (result.failures.isEmpty) {
         await _metadata!.write(SyncLocalState());
       } else if (state.enabled) {
@@ -310,7 +316,7 @@ final class GagakuSyncService extends ChangeNotifier {
   }
 
   Future<void> _startConfigured(SyncLocalState state) async {
-    final providerContainer = _providerContainer!;
+    final onDataImported = _onDataImported;
     if (!const {'filesystem', 'saf'}.contains(state.transportKind) ||
         state.locator.isEmpty ||
         state.profileId.isEmpty ||
@@ -336,10 +342,7 @@ final class GagakuSyncService extends ChangeNotifier {
       validateProfile: () => profileManager.hasExpectedProfile(state.profileId),
       metadataStore: _metadata!,
       exportData: codec.export,
-      importData: (payload) => codec.import(
-        payload,
-        refresh: () => refreshImportedGagakuData(providerContainer),
-      ),
+      importData: (payload) => codec.import(payload, refresh: onDataImported),
       entityChanges: GagakuData().store.entityChanges,
       operationTimeout: state.transportKind == 'saf'
           ? const Duration(seconds: 30)
@@ -409,7 +412,8 @@ final class GagakuSyncService extends ChangeNotifier {
 
   Future<void> stop() async {
     await _stopCoordinator();
-    _providerContainer = null;
+    _started = false;
+    _onDataImported = null;
     notifyListeners();
   }
 }

@@ -14,11 +14,11 @@ import 'package:gagaku/model/startup_section.dart';
 import 'package:gagaku/model/types.dart';
 import 'package:gagaku/model/update_metadata.dart';
 import 'package:gagaku/settings/convert.dart';
-import 'package:gagaku/settings/refresh.dart';
 import 'package:gagaku/settings/sync.dart';
 import 'package:gagaku/sync/metadata.dart';
 import 'package:gagaku/util/directory_picker.dart';
 import 'package:gagaku/util/ui.dart';
+import 'package:gagaku/web/model/model.dart' show extensionSourceProvider;
 import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -152,7 +152,8 @@ class AppSettingsPage extends HookConsumerWidget {
       await gbox.delete(key);
     }
 
-    refreshImportedGagakuData(providerContainer);
+    // Running extension runtimes were started from the old sources and state.
+    providerContainer.invalidate(extensionSourceProvider, asReload: true);
 
     return true;
   }
