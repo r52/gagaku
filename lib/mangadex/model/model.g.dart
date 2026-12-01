@@ -444,7 +444,7 @@ final class UserListsProvider
   }
 }
 
-String _$userListsHash() => r'0492ae834eee092d46c12ce9ff5a94a6d26547a4';
+String _$userListsHash() => r'e98ace382876767c8ca75aaefbd49ea757d8f35b';
 
 final class UserListsFamily extends $Family
     with
@@ -534,7 +534,7 @@ final class FollowedListsProvider
   }
 }
 
-String _$followedListsHash() => r'eac213d573718e594eb73e1af71b50028af0c0ab';
+String _$followedListsHash() => r'410097c34f52bea4bcb53d0d18c2c6b5fe1736ea';
 
 final class FollowedListsFamily extends $Family
     with
@@ -758,7 +758,7 @@ final class UserLibraryProvider
   }
 }
 
-String _$userLibraryHash() => r'3d75d2b235fbd03df8f687600930eedfa3f317b5';
+String _$userLibraryHash() => r'ff45617e85542068237e47e7d925cad61ea30345';
 
 final class UserLibraryFamily extends $Family
     with
@@ -856,7 +856,7 @@ final class ReadingStatusProvider
   }
 }
 
-String _$readingStatusHash() => r'f5d934a0db759dfb0aeb17844823452843c1fddd';
+String _$readingStatusHash() => r'25569b1f90134b562be8e2e2c470a688f66da404';
 
 final class ReadingStatusFamily extends $Family
     with
@@ -946,7 +946,7 @@ final class FollowingStatusProvider
   }
 }
 
-String _$followingStatusHash() => r'c87cd6183f3659234f0bc67386f34d28e9b5a401';
+String _$followingStatusHash() => r'e5d70a189991592ca09e9d730b6672a64d6494d1';
 
 final class FollowingStatusFamily extends $Family
     with
@@ -1018,7 +1018,7 @@ final class TagListProvider
   TagList create() => TagList();
 }
 
-String _$tagListHash() => r'0196fc7cdaa7989fc6255d343c1c3b2e19c37d1f';
+String _$tagListHash() => r'36d8458cf794bb7a4889b73cf30908b080892fd6';
 
 abstract class _$TagList extends $AsyncNotifier<Iterable<Tag>> {
   FutureOr<Iterable<Tag>> build();
@@ -1261,7 +1261,7 @@ final class RatingsProvider
   }
 }
 
-String _$ratingsHash() => r'91335c72667cff6fe4404473e4c13805ca2d796b';
+String _$ratingsHash() => r'14351c1a7d8fb8d73db1faa8aaaf6d46bf6bc3c4';
 
 final class RatingsFamily extends $Family
     with

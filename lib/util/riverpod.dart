@@ -15,11 +15,9 @@ mixin ListBasedInfiniteScrollMix<T>
   Future<List<T>> get future;
 
   @protected
-  @mustBeOverridden
   int get limit;
 
   @protected
-  @mustBeOverridden
   Future<List<T>> fetchData(int offset);
 
   Future<List<T>> getMore() async {
@@ -50,88 +48,22 @@ mixin ListBasedInfiniteScrollMix<T>
   }
 }
 
-mixin AutoDisposeExpiryMix<T> on AnyNotifier<AsyncValue<T>, T> {
-  Timer? _staleTimer;
-  DateTime? _expiry;
-
-  void cancelStaleTime() {
-    _staleTimer?.cancel();
-  }
-
-  /// Invalidates the provider after [expiry]
-  void staleTime(Duration expiry) {
-    _staleTimer?.cancel();
-
-    _expiry = DateTime.now().add(expiry);
-
-    _staleTimer = Timer.periodic(const Duration(minutes: 1), (timer) {
-      if (_expiry == null) {
-        timer.cancel();
-      }
-
-      if (_expiry != null && DateTime.now().compareTo(_expiry!) >= 0) {
-        logger.d('${runtimeType.toString()}: staleTime expiry');
-        ref.invalidateSelf();
-      }
-    });
-
-    ref.onDispose(() {
-      logger.d('${runtimeType.toString()}: disposed');
-      _staleTimer?.cancel();
-    });
-  }
-
-  /// Keeps the provider alive for [duration] after pause
-  void disposeAfter(Duration duration) {
-    _staleTimer?.cancel();
-
-    final link = ref.keepAlive();
-
-    ref.onCancel(() {
-      _staleTimer = Timer(duration, () {
-        logger.d(
-          '${runtimeType.toString()}: disposeAfter ${duration.toString()}',
-        );
-        link.close();
-      });
-    });
-
-    ref.onResume(() {
-      _staleTimer?.cancel();
-    });
-
-    ref.onDispose(() {
-      logger.d('${runtimeType.toString()}: disposed');
-      _staleTimer?.cancel();
-    });
-  }
-}
-
-// From riverpod doc https://riverpod.dev/docs/essentials/auto_dispose
-extension CacheForExtension on Ref {
-  /// Keeps the provider alive for [duration].
-  void cacheFor(Duration duration) {
-    // Immediately prevent the state from getting destroyed.
-    final link = keepAlive();
-    // After duration has elapsed, we re-enable automatic disposal.
-    final timer = Timer(duration, link.close);
-
-    // Optional: when the provider is recomputed (such as with ref.watch),
-    // we cancel the pending timer.
-    onDispose(timer.cancel);
-  }
-
-  /// Keeps the provider alive for [duration] after pause
-  void disposeAfter(Duration duration) {
+extension DisposeAfterExtension on Ref {
+  /// Keeps an autoDispose provider alive for [duration] after its last
+  /// listener goes away. Call it once per build.
+  ///
+  /// [debugLabel] names the provider in the log; `Ref` does not expose it.
+  void disposeAfter(Duration duration, {String? debugLabel}) {
+    final label = debugLabel ?? 'provider';
     Timer? timer;
 
     final link = keepAlive();
 
     onCancel(() {
-      logger.d(
-        '${runtimeType.toString()}: disposeAfter ${duration.toString()}',
-      );
-      timer = Timer(duration, link.close);
+      timer = Timer(duration, () {
+        logger.d('$label: disposeAfter $duration');
+        link.close();
+      });
     });
 
     onResume(() {
@@ -139,7 +71,7 @@ extension CacheForExtension on Ref {
     });
 
     onDispose(() {
-      logger.d('${runtimeType.toString()}: disposed');
+      logger.d('$label: disposed');
       timer?.cancel();
     });
   }

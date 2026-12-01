@@ -1,7 +1,7 @@
 part of 'model.dart';
 
 @riverpod
-class TagList extends _$TagList with AutoDisposeExpiryMix {
+class TagList extends _$TagList {
   ///Fetch the global tag list
   @override
   Future<Iterable<Tag>> build() async {
@@ -9,7 +9,7 @@ class TagList extends _$TagList with AutoDisposeExpiryMix {
 
     final list = await api.getTagList();
 
-    disposeAfter(const Duration(minutes: 60));
+    ref.disposeAfter(const Duration(minutes: 60), debugLabel: '$runtimeType');
 
     return list.data.cast<Tag>();
   }

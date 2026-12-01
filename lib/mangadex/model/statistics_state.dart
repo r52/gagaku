@@ -85,7 +85,7 @@ class ChapterStats extends _$ChapterStats {
 }
 
 @riverpod
-class Ratings extends _$Ratings with AutoDisposeExpiryMix {
+class Ratings extends _$Ratings {
   Future<Map<String, SelfRating>> _fetchRatings(Iterable<Manga> mangas) async {
     if (mangas.isEmpty) {
       return {};
@@ -102,7 +102,7 @@ class Ratings extends _$Ratings with AutoDisposeExpiryMix {
       return null;
     }
 
-    disposeAfter(const Duration(minutes: 5));
+    ref.disposeAfter(const Duration(minutes: 5), debugLabel: '$runtimeType');
 
     final result = await _fetchRatings([manga]);
 

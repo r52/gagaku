@@ -510,9 +510,11 @@ class WebHistoryRepository {
 
 @Riverpod(keepAlive: true)
 class WebReadMarkers extends _$WebReadMarkers {
+  Box<ReadMarkersDB> get _box => GagakuData().store.box<ReadMarkersDB>();
+
   @override
   FutureOr<ReadMarkersDB> build() {
-    final box = GagakuData().store.box<ReadMarkersDB>();
+    final box = _box;
     final db = loadSingletonRow(box, ReadMarkersDB.new);
 
     // Adopts every stored row, including echoes of this notifier's own writes.
@@ -527,8 +529,7 @@ class WebReadMarkers extends _$WebReadMarkers {
     final db = (await future).copyWith();
     db.markers.clear();
 
-    final box = GagakuData().store.box<ReadMarkersDB>();
-    box.put(db);
+    _box.put(db);
 
     state = AsyncData(db);
 
@@ -559,8 +560,7 @@ class WebReadMarkers extends _$WebReadMarkers {
       }
     }
 
-    final box = GagakuData().store.box<ReadMarkersDB>();
-    box.put(db);
+    _box.put(db);
 
     state = AsyncData(db);
 
@@ -598,8 +598,7 @@ class WebReadMarkers extends _$WebReadMarkers {
       }
     }
 
-    final box = GagakuData().store.box<ReadMarkersDB>();
-    box.put(db);
+    _box.put(db);
 
     state = AsyncData(db);
 
@@ -615,8 +614,7 @@ class WebReadMarkers extends _$WebReadMarkers {
       db.markers.remove(manga);
     }
 
-    final box = GagakuData().store.box<ReadMarkersDB>();
-    box.put(db);
+    _box.put(db);
 
     state = AsyncData(db);
 
@@ -637,8 +635,7 @@ class WebReadMarkers extends _$WebReadMarkers {
     }
 
     if (updated) {
-      final box = GagakuData().store.box<ReadMarkersDB>();
-      box.put(db);
+      _box.put(db);
       state = AsyncData(db);
     }
     return db;
@@ -661,8 +658,7 @@ class WebReadMarkers extends _$WebReadMarkers {
     }
 
     if (updated) {
-      final box = GagakuData().store.box<ReadMarkersDB>();
-      box.put(db);
+      _box.put(db);
       state = AsyncData(db);
     }
     return db;
