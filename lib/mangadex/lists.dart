@@ -307,12 +307,10 @@ class MangaDexListsWidget extends HookConsumerWidget {
                             );
                           },
                         ),
-                        SliverVisibility.maintain(
-                          visible: userGetNextPage is MutationPending,
-                          sliver: const SliverToBoxAdapter(
-                            child: ListSpinner(),
-                          ),
-                        ),
+                        // Built only while loading: a hidden spinner keeps
+                        // animating and renders a frame every vsync.
+                        if (userGetNextPage is MutationPending)
+                          const SliverToBoxAdapter(child: ListSpinner()),
                       ],
                     ),
                   ),
@@ -453,12 +451,10 @@ class MangaDexListsWidget extends HookConsumerWidget {
                             );
                           },
                         ),
-                        SliverVisibility.maintain(
-                          visible: followGetNextPage is MutationPending,
-                          sliver: const SliverToBoxAdapter(
-                            child: ListSpinner(),
-                          ),
-                        ),
+                        // Built only while loading: a hidden spinner keeps
+                        // animating and renders a frame every vsync.
+                        if (followGetNextPage is MutationPending)
+                          const SliverToBoxAdapter(child: ListSpinner()),
                       ],
                     ),
                   ),
