@@ -15,6 +15,7 @@ import 'package:gagaku/model/types.dart';
 import 'package:gagaku/model/update_metadata.dart';
 import 'package:gagaku/settings/convert.dart';
 import 'package:gagaku/settings/sync.dart';
+import 'package:gagaku/update_checker.dart';
 import 'package:gagaku/sync/metadata.dart';
 import 'package:gagaku/util/directory_picker.dart';
 import 'package:gagaku/util/ui.dart';
@@ -409,6 +410,7 @@ class AppSettingsPage extends HookConsumerWidget {
                   );
                 },
               ),
+              const _CheckForUpdatesNowTile(),
               SettingTile(
                 title: Text(t.cache.clear, style: titleStyle),
                 subtitle: Text(t.cache.clearSub),
@@ -595,6 +597,50 @@ class AppSettingsPage extends HookConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _CheckForUpdatesNowTile extends ConsumerWidget {
+  const _CheckForUpdatesNowTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final checking = ref.watch(
+      updateCheckerProvider.select((result) => result.isLoading),
+    );
+
+    return SettingTile(
+      title: Text(t.updates.checkNow, style: CommonTextStyles.twentyBold),
+      subtitle: Text(t.updates.checkNowSub),
+      trailing: checking
+          ? const SizedBox.square(
+              dimension: 24,
+              child: CircularProgressIndicator(),
+            )
+          : const Icon(Icons.update),
+      onTap: checking
+          ? null
+          : () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final result = await ref
+                  .read(updateCheckerProvider.notifier)
+                  .checkNow();
+
+              // An available update is announced by the app-level listener.
+              final message = switch (result) {
+                UpdateResultAvailable() => null,
+                UpdateResultUpToDate(checked: true) ||
+                UpdateResultIgnored() => t.updates.noUpdatesFound,
+                UpdateResultUpToDate() => t.updates.checkFailed,
+              };
+              if (message != null) {
+                messenger
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(SnackBar(content: Text(message)));
+              }
+            },
     );
   }
 }

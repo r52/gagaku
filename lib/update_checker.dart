@@ -90,11 +90,22 @@ class UpdateChecker extends _$UpdateChecker {
     return _checkForUpdates();
   }
 
-  Future<UpdateResult> _checkForUpdates() async {
+  /// Checks for updates right away, ignoring the cooldown and the
+  /// startup-check toggle, and publishes the result like a startup check.
+  Future<UpdateResult> checkNow() async {
+    state = const AsyncLoading();
+    final result = await AsyncValue.guard(() => _checkForUpdates(force: true));
+    if (ref.mounted) {
+      state = result;
+    }
+    return result.requireValue;
+  }
+
+  Future<UpdateResult> _checkForUpdates({bool force = false}) async {
     final settings = ref.read(gagakuSettingsProvider);
 
     // If checking is disabled, skip.
-    if (!settings.checkForUpdates) {
+    if (!force && !settings.checkForUpdates) {
       return const UpdateResultUpToDate();
     }
 
@@ -106,7 +117,7 @@ class UpdateChecker extends _$UpdateChecker {
     final now = ref.read(updateCheckerNowProvider)();
     final metadata = ref.read(updateMetadataStoreProvider);
     final lastCheck = metadata.lastUpdateCheck;
-    if (lastCheck != null) {
+    if (!force && lastCheck != null) {
       final elapsed = now.difference(lastCheck);
       final cooldown = Duration(hours: settings.updateCheckCooldownHours);
       if (elapsed < cooldown) {

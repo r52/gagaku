@@ -33,7 +33,7 @@ final class UpdateCheckerProvider
   UpdateChecker create() => UpdateChecker();
 }
 
-String _$updateCheckerHash() => r'663ffb715596a4ca9dfea100cfa5479cacf22201';
+String _$updateCheckerHash() => r'fbec6c99de357aa94c5758adf708215d2f8c397a';
 
 abstract class _$UpdateChecker extends $AsyncNotifier<UpdateResult> {
   FutureOr<UpdateResult> build();
