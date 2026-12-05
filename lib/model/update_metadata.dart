@@ -4,14 +4,28 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 const updateLastCheckHiveKey = 'update_last_check';
 const updateIgnoredVersionsHiveKey = 'update_ignored_versions';
+const updateSnoozedHiveKey = 'update_snoozed';
 
 abstract interface class UpdateMetadataStore {
   DateTime? get lastUpdateCheck;
 
   Set<String> get ignoredUpdates;
 
+  /// The release the user deferred with "Not now" or by dismissing its
+  /// snackbar, or `null` when no update is waiting for a decision.
+  String? get snoozedUpdate;
+
+  /// Records a settled check and clears any snoozed update.
   Future<void> recordUpdateCheck(DateTime checkedAt);
 
+  /// Marks [update] as announced but not acted on. The cooldown does not
+  /// apply while an update is snoozed.
+  Future<void> snoozeUpdate(String update);
+
+  /// Clears the snoozed update so the next available result is announced.
+  Future<void> clearSnoozedUpdate();
+
+  /// Ignores [update], records the check, and clears any snoozed update.
   Future<void> ignoreUpdate(String update, DateTime checkedAt);
 }
 
@@ -42,16 +56,36 @@ final class HiveUpdateMetadataStore implements UpdateMetadataStore {
   }
 
   @override
-  Future<void> recordUpdateCheck(DateTime checkedAt) {
-    return _box.put(updateLastCheckHiveKey, checkedAt);
+  String? get snoozedUpdate {
+    return switch (_box.get(updateSnoozedHiveKey)) {
+      final String value when value.isNotEmpty => value,
+      _ => null,
+    };
   }
 
   @override
-  Future<void> ignoreUpdate(String update, DateTime checkedAt) {
+  Future<void> recordUpdateCheck(DateTime checkedAt) async {
+    await _box.put(updateLastCheckHiveKey, checkedAt);
+    await _box.delete(updateSnoozedHiveKey);
+  }
+
+  @override
+  Future<void> snoozeUpdate(String update) {
+    return _box.put(updateSnoozedHiveKey, update);
+  }
+
+  @override
+  Future<void> clearSnoozedUpdate() {
+    return _box.delete(updateSnoozedHiveKey);
+  }
+
+  @override
+  Future<void> ignoreUpdate(String update, DateTime checkedAt) async {
     final updates = {...ignoredUpdates, update};
-    return _box.putAll({
+    await _box.putAll({
       updateIgnoredVersionsHiveKey: updates.toList(),
       updateLastCheckHiveKey: checkedAt,
     });
+    await _box.delete(updateSnoozedHiveKey);
   }
 }

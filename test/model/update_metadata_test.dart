@@ -45,14 +45,35 @@ void main() {
     },
   );
 
+  test('persists a snoozed update until the user acts on it', () async {
+    const store = HiveUpdateMetadataStore();
+    final checkedAt = DateTime(2026, 8, 25, 12, 30);
+
+    await store.snoozeUpdate('1.2.3');
+    expect(const HiveUpdateMetadataStore().snoozedUpdate, '1.2.3');
+
+    await store.clearSnoozedUpdate();
+    expect(store.snoozedUpdate, isNull);
+
+    await store.snoozeUpdate('1.2.3');
+    await store.recordUpdateCheck(checkedAt);
+    expect(store.snoozedUpdate, isNull);
+
+    await store.snoozeUpdate('1.2.3');
+    await store.ignoreUpdate('1.2.3', checkedAt);
+    expect(store.snoozedUpdate, isNull);
+  });
+
   test('tolerates malformed local metadata', () async {
     await Hive.box(gagakuLocalBox).putAll({
       updateLastCheckHiveKey: 42,
       updateIgnoredVersionsHiveKey: ['valid', 42],
+      updateSnoozedHiveKey: 42,
     });
 
     const store = HiveUpdateMetadataStore();
     expect(store.lastUpdateCheck, isNull);
+    expect(store.snoozedUpdate, isNull);
     expect(store.ignoredUpdates, {'valid'});
   });
 }

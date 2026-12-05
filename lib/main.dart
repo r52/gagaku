@@ -228,14 +228,19 @@ class App extends HookConsumerWidget {
     useEffect(() {
       switch (updateResult) {
         case AsyncData(value: UpdateResultAvailable(:final info)):
+          final metadata = ref.read(updateMetadataStoreProvider);
+          // A snoozed release keeps its navigation badges but is announced
+          // only once; a newer release replaces it and is announced again.
+          if (metadata.snoozedUpdate == info.identity) break;
+          Future<void> snooze() => metadata.snoozeUpdate(info.identity);
           WidgetsBinding.instance.addPostFrameCallback((_) {
             final navContext = rootNavigatorKey.currentContext;
             if (navContext != null && navContext.mounted) {
               showUpdateSnackBar(
                 navContext,
                 info,
-                onDismissed: recordUpdateCheck,
-                onNotNow: recordUpdateCheck,
+                onDismissed: snooze,
+                onNotNow: snooze,
                 onDownload: recordUpdateCheck,
               );
             }
