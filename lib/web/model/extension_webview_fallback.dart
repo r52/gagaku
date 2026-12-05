@@ -11,6 +11,21 @@ Future<WebViewExecutionResult> executeInTemporaryWebView(
 
   try {
     final executionReadyCompleter = Completer<void>();
+    final url = WebUri(context.source.baseUrl);
+    final cookieManager = CookieManager.instance();
+
+    // The page's scripts may send requests while it loads, so the cookies
+    // must be in the store before the HTML is loaded.
+    for (final cookie in context.storage.cookies) {
+      await cookieManager.setCookie(
+        url: url,
+        name: cookie.name,
+        value: cookie.value,
+        domain: cookie.domain,
+        path: cookie.path ?? '/',
+        expiresDate: cookie.expires?.millisecondsSinceEpoch,
+      );
+    }
 
     executionView = HeadlessInAppWebView(
       initialData: InAppWebViewInitialData(
@@ -36,20 +51,6 @@ Future<WebViewExecutionResult> executeInTemporaryWebView(
         throw TimeoutException('Temporary WebView load timed out');
       },
     );
-
-    final url = WebUri(context.source.baseUrl);
-    final cookieManager = CookieManager.instance();
-
-    for (final cookie in context.storage.cookies) {
-      await cookieManager.setCookie(
-        url: url,
-        name: cookie.name,
-        value: cookie.value,
-        domain: cookie.domain,
-        path: cookie.path ?? '/',
-        expiresDate: cookie.expires?.millisecondsSinceEpoch,
-      );
-    }
 
     final controller = executionView.webViewController!;
     final results = await controller
