@@ -66,9 +66,22 @@ jobs:
         env:
           TAGNAME: ${{ github.event.inputs.tagName }}
 
+  prepare:
+    name: Prepare build metadata
+    if: ${{ github.event.pull_request.draft == false && (github.event.action != 'closed' || github.event.pull_request.merged == true) }}
+    runs-on: ubuntu-latest
+    outputs:
+      build_epoch: ${{ steps.meta.outputs.build_epoch }}
+    steps:
+      # One build time for every platform build and the dev-preview notes,
+      # which the beta update check compares against the app's kBuildTimestamp.
+      - name: Choose build timestamp
+        id: meta
+        run: echo "build_epoch=$(date -u +%s)" >> "$GITHUB_OUTPUT"
+
   build:
-    needs: validate_release
-    if: ${{ !cancelled() && (needs.validate_release.result == 'success' || needs.validate_release.result == 'skipped') && github.event.pull_request.draft == false && (github.event.action != 'closed' || github.event.pull_request.merged == true) }}
+    needs: [validate_release, prepare]
+    if: ${{ !cancelled() && (needs.validate_release.result == 'success' || needs.validate_release.result == 'skipped') && needs.prepare.result == 'success' && github.event.pull_request.draft == false && (github.event.action != 'closed' || github.event.pull_request.merged == true) }}
     strategy:
       fail-fast: true
       matrix:
@@ -125,6 +138,8 @@ jobs:
       - run: |
           dart run build_runner build --delete-conflicting-outputs
           dart run slang
+        env:
+          SOURCE_DATE_EPOCH: ${{ needs.prepare.outputs.build_epoch }}
 
       # - working-directory: extension/
       #   run: |
@@ -214,7 +229,7 @@ jobs:
   publish_dev:
     name: Publish Dev Preview
     if: ${{ !cancelled() && (github.event.inputs.doDevPreview == 'true' || github.event.pull_request.merged == true) && needs.build.result == 'success' }}
-    needs: build
+    needs: [prepare, build]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -229,13 +244,16 @@ jobs:
         run: |
           set -xe
           shopt -s nullglob
-          RELDATE="$(date +'%Y-%m-%d %H:%M')"
+          RELDATE="$(date -u -d "@$BUILD_EPOCH" +'%Y-%m-%d %H:%M')"
+          BUILD_TIMESTAMP="$(date -u -d "@$BUILD_EPOCH" +'%Y-%m-%dT%H:%M:%SZ')"
           NAME="Dev Preview ($RELDATE)"
           TAGNAME="dev-preview"
           COMMIT_SHA="${{ github.sha }}"
-          NOTES="Built from commit ${COMMIT_SHA}"
+          # The update checker parses both lines; keep their wording.
+          NOTES="$(printf 'Built from commit %s\nBuilt at %s' "$COMMIT_SHA" "$BUILD_TIMESTAMP")"
           gh release delete --cleanup-tag --yes "$TAGNAME" || true
           sleep 15
           gh release create "$TAGNAME" --prerelease --target "${{ github.ref }}" --title "$NAME" --notes "$NOTES" artifacts/*
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          BUILD_EPOCH: ${{ needs.prepare.outputs.build_epoch }}

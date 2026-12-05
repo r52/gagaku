@@ -444,6 +444,28 @@ void main() {
       expect(info.androidAsset, isNotNull);
     });
 
+    test('beta channel reads the dev-preview build timestamp', () async {
+      final client = _RecordingClient(
+        (_) => _betaReleases(
+          commitSha: 'f' * 40,
+          buildTimestamp: '2999-01-02T03:04:05Z',
+        ),
+      );
+      final container = _container(
+        settings: GagakuConfig(updateChannel: 'beta'),
+        client: client,
+      );
+      addTearDown(container.dispose);
+
+      final result = await container.read(updateCheckerProvider.future);
+
+      expect(result, isA<UpdateResultAvailable>());
+      expect(
+        (result as UpdateResultAvailable).info.buildTimestamp,
+        DateTime.utc(2999, 1, 2, 3, 4, 5),
+      );
+    });
+
     test('beta channel recognizes an ignored dev-preview commit', () async {
       final remoteSha = 'f' * 40;
       final client = _RecordingClient(
@@ -513,6 +535,78 @@ void main() {
       expect(normalizeStableVersion('v1.2.3'), '1.2.3');
       expect(normalizeStableVersion('V1.2.3'), '1.2.3');
       expect(normalizeStableVersion('1.2.3+preview'), '1.2.3+preview');
+    });
+  });
+
+  group('beta build comparison', () {
+    final localSha = 'a' * 40;
+    final remoteSha = 'b' * 40;
+    const localBuilt = '2026-12-04T10:00:00.000Z';
+
+    bool check({
+      String currentCommitSha = '',
+      String currentBuildTimestamp = localBuilt,
+      String? remoteCommitSha = '',
+      DateTime? remoteBuildTimestamp,
+    }) => isBetaUpdateAvailable(
+      currentCommitSha: currentCommitSha.isEmpty ? localSha : currentCommitSha,
+      currentBuildTimestamp: currentBuildTimestamp,
+      remoteCommitSha: remoteCommitSha == '' ? remoteSha : remoteCommitSha,
+      remoteBuildTimestamp: remoteBuildTimestamp,
+    );
+
+    test('offers a newer build from another commit', () {
+      expect(
+        check(remoteBuildTimestamp: DateTime.utc(2026, 12, 4, 10, 0, 1)),
+        isTrue,
+      );
+    });
+
+    test('stays quiet for an older or same-time build', () {
+      expect(check(remoteBuildTimestamp: DateTime.utc(2026, 12, 3)), isFalse);
+      expect(
+        check(remoteBuildTimestamp: DateTime.utc(2026, 12, 4, 10)),
+        isFalse,
+      );
+    });
+
+    test('stays quiet for the same commit', () {
+      expect(
+        check(
+          remoteCommitSha: localSha,
+          remoteBuildTimestamp: DateTime.utc(2027),
+        ),
+        isFalse,
+      );
+    });
+
+    test('falls back to the commit when a build time is unknown', () {
+      expect(check(), isTrue);
+      expect(
+        check(
+          currentBuildTimestamp: '2026-12-04T10:00:00.000',
+          remoteBuildTimestamp: DateTime.utc(2026, 12, 3),
+        ),
+        isTrue,
+      );
+    });
+
+    test('stays quiet without commit metadata', () {
+      expect(check(currentCommitSha: 'unknown'), isFalse);
+      expect(check(remoteCommitSha: null), isFalse);
+    });
+
+    test('parses only timestamps with a UTC offset', () {
+      expect(
+        parseBuildTimestamp('2026-12-04T10:00:00Z'),
+        DateTime.utc(2026, 12, 4, 10),
+      );
+      expect(
+        parseBuildTimestamp('2026-12-04T19:00:00+09:00'),
+        DateTime.utc(2026, 12, 4, 10),
+      );
+      expect(parseBuildTimestamp('2026-12-04T10:00:00'), isNull);
+      expect(parseBuildTimestamp('not a date'), isNull);
     });
   });
 
@@ -932,13 +1026,19 @@ http.Response _stableRelease({
   );
 }
 
-http.Response _betaReleases({required String commitSha}) {
+http.Response _betaReleases({
+  required String commitSha,
+  String? buildTimestamp,
+}) {
   return _jsonResponse([
     _release(tagName: 'v1.0.1', name: 'Stable', body: ''),
     _release(
       tagName: 'dev-preview',
       name: 'Dev Preview Build',
-      body: 'Built from commit $commitSha',
+      body: [
+        'Built from commit $commitSha',
+        if (buildTimestamp != null) 'Built at $buildTimestamp',
+      ].join('\n'),
       assets: [_androidAsset()],
     ),
   ]);

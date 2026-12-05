@@ -27,6 +27,7 @@ class UpdateInfo {
   const UpdateInfo({
     required this.version,
     this.commitSha,
+    this.buildTimestamp,
     required this.releaseUrl,
     required this.publishedAt,
     this.androidAsset,
@@ -34,6 +35,9 @@ class UpdateInfo {
 
   final String version;
   final String? commitSha;
+
+  /// UTC build time of a beta release, when its notes record one.
+  final DateTime? buildTimestamp;
   final String releaseUrl;
   final DateTime publishedAt;
   final AndroidUpdateAsset? androidAsset;
@@ -296,10 +300,15 @@ class UpdateChecker extends _$UpdateChecker {
         final shaMatch = RegExp(r'Built from commit ([0-9a-f]{40})')
             .firstMatch(body);
         final commitSha = shaMatch?.group(1);
+        final timestampMatch = RegExp(r'Built at (\S+)').firstMatch(body);
+        final buildTimestamp = timestampMatch == null
+            ? null
+            : parseBuildTimestamp(timestampMatch.group(1)!);
 
         devPreview = UpdateInfo(
           version: data['name'] as String? ?? 'Dev Preview',
           commitSha: commitSha,
+          buildTimestamp: buildTimestamp,
           releaseUrl: data['html_url'] as String,
           publishedAt: DateTime.parse(data['published_at'] as String),
           androidAsset: AndroidUpdateAsset.fromReleaseJson(data),
@@ -326,13 +335,45 @@ class UpdateChecker extends _$UpdateChecker {
     if (channel == 'stable') {
       return isStableUpdateAvailable(remoteVersion: info.version);
     } else {
-      // Beta: compare commit SHA.
-      if (kCommitSha == 'unknown' || info.commitSha == null) {
-        return false;
-      }
-      return kCommitSha != info.commitSha;
+      return isBetaUpdateAvailable(
+        remoteCommitSha: info.commitSha,
+        remoteBuildTimestamp: info.buildTimestamp,
+      );
     }
   }
+}
+
+/// Whether a `dev-preview` build should replace the running beta build.
+///
+/// A build from a different commit is an update only when it was built later,
+/// so unpublished test builds newer than the published preview stay quiet.
+/// When either build time is unknown, such as a preview published before its
+/// notes recorded one, any commit difference counts.
+bool isBetaUpdateAvailable({
+  String currentCommitSha = kCommitSha,
+  String currentBuildTimestamp = kBuildTimestamp,
+  required String? remoteCommitSha,
+  required DateTime? remoteBuildTimestamp,
+}) {
+  if (currentCommitSha == 'unknown' || remoteCommitSha == null) {
+    return false;
+  }
+  if (currentCommitSha == remoteCommitSha) {
+    return false;
+  }
+  final current = parseBuildTimestamp(currentBuildTimestamp);
+  if (current == null || remoteBuildTimestamp == null) {
+    return true;
+  }
+  return remoteBuildTimestamp.isAfter(current);
+}
+
+/// Parses an ISO 8601 build timestamp, or returns `null` unless it carries a
+/// UTC offset. Offset-less values are local times from older builds and cannot
+/// be compared across machines.
+DateTime? parseBuildTimestamp(String value) {
+  final parsed = DateTime.tryParse(value.trim());
+  return parsed != null && parsed.isUtc ? parsed : null;
 }
 
 bool shouldRecordUpdateCheck(UpdateResult result) => switch (result) {
