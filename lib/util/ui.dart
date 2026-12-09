@@ -1096,16 +1096,60 @@ abstract final class CommonTextStyles {
   );
 }
 
+/// Opts the [IconButton]s in [child] into Material 3 Expressive styling.
+///
+/// The app theme stays on plain Material 3; only buttons wrapped here get the
+/// Expressive shapes, press morph, and selected-state shape change. Keep the
+/// wrapper tight around the button so unrelated icon buttons are unaffected.
+class ExpressiveIconButtonTheme extends StatelessWidget {
+  const ExpressiveIconButtonTheme({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButtonTheme(
+      data: IconButtonThemeData(
+        style: IconButtonTheme.of(context).style,
+        variant: StyleVariant.material3Expressive,
+      ),
+      child: child,
+    );
+  }
+}
+
 abstract final class Styles {
-  static ButtonStyle squareIconButtonStyle({Color? backgroundColor}) =>
-      IconButton.styleFrom(
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        padding: EdgeInsets.zero,
-        backgroundColor: backgroundColor,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(6.0)),
-        ),
-      );
+  /// Square-shaped icon button style.
+  ///
+  /// The square shape only applies under [ExpressiveIconButtonTheme]; plain
+  /// Material 3 icon buttons ignore [ButtonStyle.shapeVariant].
+  ///
+  /// Toggle buttons (`isSelected` non-null) should pass
+  /// [selectedForegroundColor]: an ambient [IconTheme] color (such as the one
+  /// app bars provide) otherwise overrides the selected-state default color.
+  static ButtonStyle squareIconButtonStyle({
+    Color? backgroundColor,
+    Color? selectedForegroundColor,
+  }) {
+    final style = IconButton.styleFrom(
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      padding: EdgeInsets.zero,
+      backgroundColor: backgroundColor,
+      shapeVariant: ButtonShapeVariant.square,
+    );
+
+    if (selectedForegroundColor == null) {
+      return style;
+    }
+
+    // Unselected states resolve to null and fall back to the theme/defaults.
+    return style.copyWith(
+      foregroundColor: WidgetStateProperty.fromMap({
+        WidgetState.disabled: null,
+        WidgetState.selected: selectedForegroundColor,
+      }),
+    );
+  }
 
   static ButtonStyle buttonStyle({
     Color? backgroundColor,

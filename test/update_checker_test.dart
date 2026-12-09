@@ -4,10 +4,12 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gagaku/about.dart';
 import 'package:gagaku/i18n/strings.g.dart';
 import 'package:gagaku/log.dart';
 import 'package:gagaku/model/config.dart';
 import 'package:gagaku/model/update_metadata.dart';
+import 'package:gagaku/routes.dart';
 import 'package:gagaku/update_checker.dart';
 import 'package:gagaku/update_installer.dart';
 import 'package:gagaku/version.dart';
@@ -110,6 +112,197 @@ void main() {
       expect(result, isA<UpdateResultUpToDate>());
       expect((result as UpdateResultUpToDate).checked, isFalse);
       expect(client.requests, isEmpty);
+    });
+
+    test('a snoozed update refetches during the cooldown window', () async {
+      final now = DateTime(2026, 7, 5, 12);
+      final client = _RecordingClient((_) => _stableRelease(version: 'v1.0.1'));
+      final metadata = _MemoryUpdateMetadataStore(
+        lastUpdateCheck: now.subtract(const Duration(hours: 1)),
+        snoozedUpdate: '1.0.1',
+      );
+      final container = _container(
+        now: now,
+        settings: GagakuConfig(updateCheckCooldownHours: 24),
+        metadata: metadata,
+        client: client,
+      );
+      addTearDown(container.dispose);
+
+      final result = await container.read(updateCheckerProvider.future);
+
+      expect(result, isA<UpdateResultAvailable>());
+      expect((result as UpdateResultAvailable).info.identity, '1.0.1');
+      expect(client.requests, hasLength(1));
+      expect(metadata.snoozedUpdate, '1.0.1');
+    });
+
+    test(
+      'a snoozed beta update is replaced by the current dev-preview',
+      () async {
+        final now = DateTime(2026, 7, 5, 12);
+        final oldSha = 'b' * 40;
+        final newSha = 'c' * 40;
+        final client = _RecordingClient(
+          (_) => _betaReleases(commitSha: newSha),
+        );
+        final container = _container(
+          now: now,
+          settings: GagakuConfig(
+            updateChannel: 'beta',
+            updateCheckCooldownHours: 24,
+          ),
+          metadata: _MemoryUpdateMetadataStore(
+            lastUpdateCheck: now.subtract(const Duration(hours: 1)),
+            snoozedUpdate: oldSha,
+          ),
+          client: client,
+        );
+        addTearDown(container.dispose);
+
+        final result = await container.read(updateCheckerProvider.future);
+
+        expect(result, isA<UpdateResultAvailable>());
+        expect((result as UpdateResultAvailable).info.identity, newSha);
+        expect(client.requests, hasLength(1));
+      },
+    );
+
+    test('checkNow announces a snoozed update again', () async {
+      final metadata = _MemoryUpdateMetadataStore(snoozedUpdate: '1.0.1');
+      final container = _container(
+        metadata: metadata,
+        client: _RecordingClient((_) => _stableRelease(version: 'v1.0.1')),
+      );
+      addTearDown(container.dispose);
+      await container.read(updateCheckerProvider.future);
+
+      final result = await container
+          .read(updateCheckerProvider.notifier)
+          .checkNow();
+
+      expect(result, isA<UpdateResultAvailable>());
+      expect(metadata.snoozedUpdate, isNull);
+    });
+
+    group('refreshForDialog', () {
+      late DateTime now;
+      late http.Response Function() respond;
+      late _RecordingClient client;
+      late _MemoryUpdateMetadataStore metadata;
+      late ProviderContainer container;
+
+      setUp(() async {
+        now = DateTime(2026, 7, 5, 12);
+        respond = () => _stableRelease(version: 'v1.0.1');
+        client = _RecordingClient((_) => respond());
+        metadata = _MemoryUpdateMetadataStore();
+        container = _container(
+          settings: GagakuConfig(updateCheckCooldownHours: 24),
+          metadata: metadata,
+          client: client,
+          clock: () => now,
+        );
+        await container.read(updateCheckerProvider.future);
+      });
+
+      tearDown(() => container.dispose());
+
+      UpdateInfo currentInfo() =>
+          (container.read(updateCheckerProvider).requireValue
+                  as UpdateResultAvailable)
+              .info;
+
+      test('reuses release data younger than the cooldown', () async {
+        final info = currentInfo();
+        now = now.add(const Duration(hours: 23));
+
+        final result = await container
+            .read(updateCheckerProvider.notifier)
+            .refreshForDialog(info);
+
+        expect(result, same(info));
+        expect(client.requests, hasLength(1));
+      });
+
+      test('replaces a release superseded after the cooldown', () async {
+        final info = currentInfo();
+        now = now.add(const Duration(hours: 25));
+        respond = () => _stableRelease(version: 'v1.0.2');
+
+        final result = await container
+            .read(updateCheckerProvider.notifier)
+            .refreshForDialog(info);
+
+        expect(result?.identity, '1.0.2');
+        expect(currentInfo().identity, '1.0.2');
+        // The dialog announces it, so the startup snackbar must not.
+        expect(metadata.snoozedUpdate, '1.0.2');
+        expect(client.requests, hasLength(2));
+
+        // The refetch restarts the cooldown.
+        now = now.add(const Duration(hours: 1));
+        await container
+            .read(updateCheckerProvider.notifier)
+            .refreshForDialog(result!);
+        expect(client.requests, hasLength(2));
+      });
+
+      test('keeps the release when the refetch fails', () async {
+        final info = currentInfo();
+        now = now.add(const Duration(hours: 25));
+        respond = () => http.Response('', 503);
+
+        final notifier = container.read(updateCheckerProvider.notifier);
+        final result = await notifier.refreshForDialog(info);
+
+        expect(result, same(info));
+        expect(currentInfo(), same(info));
+        expect(metadata.snoozedUpdate, isNull);
+
+        // A failed refetch does not restart the cooldown.
+        await notifier.refreshForDialog(info);
+        expect(client.requests, hasLength(3));
+      });
+
+      test('clears the update when none remains', () async {
+        final info = currentInfo();
+        now = now.add(const Duration(hours: 25));
+        respond = () => _stableRelease(version: kPackageVersion);
+
+        final result = await container
+            .read(updateCheckerProvider.notifier)
+            .refreshForDialog(info);
+
+        expect(result, isNull);
+        expect(
+          container.read(updateCheckerProvider).requireValue,
+          isA<UpdateResultUpToDate>(),
+        );
+      });
+    });
+
+    test('ignore leaves a different available release in place', () async {
+      final container = _container(
+        client: _RecordingClient((_) => _stableRelease(version: 'v1.0.1')),
+      );
+      addTearDown(container.dispose);
+      await container.read(updateCheckerProvider.future);
+
+      await container
+          .read(updateCheckerProvider.notifier)
+          .ignore(
+            UpdateInfo(
+              version: '1.0.0',
+              releaseUrl: 'https://example.com/release',
+              publishedAt: DateTime(2026, 7, 5),
+            ),
+          );
+
+      expect(
+        container.read(updateCheckerProvider).value,
+        isA<UpdateResultAvailable>(),
+      );
     });
 
     test(
@@ -251,6 +444,28 @@ void main() {
       expect(info.androidAsset, isNotNull);
     });
 
+    test('beta channel reads the dev-preview build timestamp', () async {
+      final client = _RecordingClient(
+        (_) => _betaReleases(
+          commitSha: 'f' * 40,
+          buildTimestamp: '2999-01-02T03:04:05Z',
+        ),
+      );
+      final container = _container(
+        settings: GagakuConfig(updateChannel: 'beta'),
+        client: client,
+      );
+      addTearDown(container.dispose);
+
+      final result = await container.read(updateCheckerProvider.future);
+
+      expect(result, isA<UpdateResultAvailable>());
+      expect(
+        (result as UpdateResultAvailable).info.buildTimestamp,
+        DateTime.utc(2999, 1, 2, 3, 4, 5),
+      );
+    });
+
     test('beta channel recognizes an ignored dev-preview commit', () async {
       final remoteSha = 'f' * 40;
       final client = _RecordingClient(
@@ -320,6 +535,78 @@ void main() {
       expect(normalizeStableVersion('v1.2.3'), '1.2.3');
       expect(normalizeStableVersion('V1.2.3'), '1.2.3');
       expect(normalizeStableVersion('1.2.3+preview'), '1.2.3+preview');
+    });
+  });
+
+  group('beta build comparison', () {
+    final localSha = 'a' * 40;
+    final remoteSha = 'b' * 40;
+    const localBuilt = '2026-12-04T10:00:00.000Z';
+
+    bool check({
+      String currentCommitSha = '',
+      String currentBuildTimestamp = localBuilt,
+      String? remoteCommitSha = '',
+      DateTime? remoteBuildTimestamp,
+    }) => isBetaUpdateAvailable(
+      currentCommitSha: currentCommitSha.isEmpty ? localSha : currentCommitSha,
+      currentBuildTimestamp: currentBuildTimestamp,
+      remoteCommitSha: remoteCommitSha == '' ? remoteSha : remoteCommitSha,
+      remoteBuildTimestamp: remoteBuildTimestamp,
+    );
+
+    test('offers a newer build from another commit', () {
+      expect(
+        check(remoteBuildTimestamp: DateTime.utc(2026, 12, 4, 10, 0, 1)),
+        isTrue,
+      );
+    });
+
+    test('stays quiet for an older or same-time build', () {
+      expect(check(remoteBuildTimestamp: DateTime.utc(2026, 12, 3)), isFalse);
+      expect(
+        check(remoteBuildTimestamp: DateTime.utc(2026, 12, 4, 10)),
+        isFalse,
+      );
+    });
+
+    test('stays quiet for the same commit', () {
+      expect(
+        check(
+          remoteCommitSha: localSha,
+          remoteBuildTimestamp: DateTime.utc(2027),
+        ),
+        isFalse,
+      );
+    });
+
+    test('falls back to the commit when a build time is unknown', () {
+      expect(check(), isTrue);
+      expect(
+        check(
+          currentBuildTimestamp: '2026-12-04T10:00:00.000',
+          remoteBuildTimestamp: DateTime.utc(2026, 12, 3),
+        ),
+        isTrue,
+      );
+    });
+
+    test('stays quiet without commit metadata', () {
+      expect(check(currentCommitSha: 'unknown'), isFalse);
+      expect(check(remoteCommitSha: null), isFalse);
+    });
+
+    test('parses only timestamps with a UTC offset', () {
+      expect(
+        parseBuildTimestamp('2026-12-04T10:00:00Z'),
+        DateTime.utc(2026, 12, 4, 10),
+      );
+      expect(
+        parseBuildTimestamp('2026-12-04T19:00:00+09:00'),
+        DateTime.utc(2026, 12, 4, 10),
+      );
+      expect(parseBuildTimestamp('2026-12-04T10:00:00'), isNull);
+      expect(parseBuildTimestamp('not a date'), isNull);
     });
   });
 
@@ -532,31 +819,31 @@ void main() {
       expect(find.text('Update Available'), findsNothing);
     });
 
-    testWidgets('Ignore stores the release in device-local metadata', (
+    testWidgets('Ignore stores the release and clears the available update', (
       tester,
     ) async {
       await LocaleSettings.setLocale(AppLocale.en);
-      final metadata = _MemoryUpdateMetadataStore();
       final now = DateTime(2026, 7, 5, 12);
+      final metadata = _MemoryUpdateMetadataStore(snoozedUpdate: '1.0.1');
+      final container = _container(
+        now: now,
+        metadata: metadata,
+        client: _RecordingClient((_) => _stableRelease(version: 'v1.0.1')),
+      );
+      addTearDown(container.dispose);
+      final result = await tester.runAsync(
+        () => container.read(updateCheckerProvider.future),
+      );
+      final info = (result! as UpdateResultAvailable).info;
 
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            updateMetadataStoreProvider.overrideWithValue(metadata),
-            updateCheckerNowProvider.overrideWithValue(() => now),
-          ],
+        UncontrolledProviderScope(
+          container: container,
           child: TranslationProvider(
             child: MaterialApp(
               home: Builder(
                 builder: (context) => TextButton(
-                  onPressed: () => showUpdateDialog(
-                    context,
-                    UpdateInfo(
-                      version: '1.0.1',
-                      releaseUrl: 'https://example.com/release',
-                      publishedAt: now,
-                    ),
-                  ),
+                  onPressed: () => showUpdateDialog(context, info),
                   child: const Text('Open update dialog'),
                 ),
               ),
@@ -572,7 +859,87 @@ void main() {
 
       expect(metadata.ignoredUpdates, {'1.0.1'});
       expect(metadata.lastUpdateCheck, now);
+      expect(metadata.snoozedUpdate, isNull);
       expect(find.text('Update Available'), findsNothing);
+      // The navigation badges watch this state.
+      expect(
+        container.read(updateCheckerProvider).value,
+        isA<UpdateResultIgnored>(),
+      );
+    });
+  });
+
+  group('About dialog update button', () {
+    late DateTime now;
+    late http.Response Function() respond;
+    late ProviderContainer container;
+
+    setUp(() {
+      now = DateTime(2026, 7, 5, 12);
+      respond = () => _stableRelease(version: 'v1.0.1');
+      container = _container(
+        settings: GagakuConfig(updateCheckCooldownHours: 24),
+        client: _RecordingClient((_) => respond()),
+        clock: () => now,
+      );
+    });
+
+    tearDown(() => container.dispose());
+
+    Future<void> openAbout(WidgetTester tester) async {
+      await LocaleSettings.setLocale(AppLocale.en);
+      final result = await tester.runAsync(
+        () => container.read(updateCheckerProvider.future),
+      );
+      final info = (result! as UpdateResultAvailable).info;
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: TranslationProvider(
+            child: MaterialApp(
+              navigatorKey: rootNavigatorKey,
+              home: Scaffold(
+                body: Consumer(
+                  builder: (context, ref, _) => TextButton(
+                    onPressed: () => showGagakuAboutDialog(context, ref, info),
+                    child: const Text('Open about'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open about'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('opens the refreshed release after the cooldown', (
+      tester,
+    ) async {
+      await openAbout(tester);
+      now = now.add(const Duration(hours: 25));
+      respond = () => _stableRelease(version: 'v1.0.2');
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Update Available'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AboutDialog), findsNothing);
+      expect(find.textContaining('Available: 1.0.2'), findsOneWidget);
+    });
+
+    testWidgets('reports when the update no longer applies', (tester) async {
+      await openAbout(tester);
+      now = now.add(const Duration(hours: 25));
+      respond = () => _stableRelease(version: kPackageVersion);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Update Available'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AboutDialog), findsNothing);
+      expect(find.text('Update Available'), findsNothing);
+      expect(find.text('No new updates found'), findsOneWidget);
     });
   });
 }
@@ -582,6 +949,7 @@ ProviderContainer _container({
   UpdateMetadataStore? metadata,
   _RecordingClient? client,
   DateTime? now,
+  DateTime Function()? clock,
   bool isReleaseBuild = true,
 }) {
   final updateClient = client ?? _RecordingClient();
@@ -594,7 +962,9 @@ ProviderContainer _container({
       updateCheckerHttpClientFactoryProvider.overrideWithValue(
         () => updateClient,
       ),
-      updateCheckerNowProvider.overrideWithValue(() => now ?? DateTime.now()),
+      updateCheckerNowProvider.overrideWithValue(
+        clock ?? () => now ?? DateTime.now(),
+      ),
       updateCheckerIsReleaseBuildProvider.overrideWithValue(isReleaseBuild),
     ],
   );
@@ -603,11 +973,15 @@ ProviderContainer _container({
 final class _MemoryUpdateMetadataStore implements UpdateMetadataStore {
   _MemoryUpdateMetadataStore({
     this.lastUpdateCheck,
+    this.snoozedUpdate,
     Set<String>? ignoredUpdates,
   }) : _ignoredUpdates = ignoredUpdates ?? {};
 
   @override
   DateTime? lastUpdateCheck;
+
+  @override
+  String? snoozedUpdate;
 
   final Set<String> _ignoredUpdates;
 
@@ -617,12 +991,24 @@ final class _MemoryUpdateMetadataStore implements UpdateMetadataStore {
   @override
   Future<void> recordUpdateCheck(DateTime checkedAt) async {
     lastUpdateCheck = checkedAt;
+    snoozedUpdate = null;
+  }
+
+  @override
+  Future<void> snoozeUpdate(String update) async {
+    snoozedUpdate = update;
+  }
+
+  @override
+  Future<void> clearSnoozedUpdate() async {
+    snoozedUpdate = null;
   }
 
   @override
   Future<void> ignoreUpdate(String update, DateTime checkedAt) async {
     _ignoredUpdates.add(update);
     lastUpdateCheck = checkedAt;
+    snoozedUpdate = null;
   }
 }
 
@@ -640,13 +1026,19 @@ http.Response _stableRelease({
   );
 }
 
-http.Response _betaReleases({required String commitSha}) {
+http.Response _betaReleases({
+  required String commitSha,
+  String? buildTimestamp,
+}) {
   return _jsonResponse([
     _release(tagName: 'v1.0.1', name: 'Stable', body: ''),
     _release(
       tagName: 'dev-preview',
       name: 'Dev Preview Build',
-      body: 'Built from commit $commitSha',
+      body: [
+        'Built from commit $commitSha',
+        if (buildTimestamp != null) 'Built at $buildTimestamp',
+      ].join('\n'),
       assets: [_androidAsset()],
     ),
   ]);

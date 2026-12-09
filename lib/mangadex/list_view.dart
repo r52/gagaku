@@ -278,31 +278,38 @@ class _ListActions extends ConsumerWidget {
       spacing: 8.0,
       children: [
         if (idx != null)
-          IconButton(
-            style: Styles.squareIconButtonStyle(
-              backgroundColor: theme.colorScheme.surfaceContainer,
+          ExpressiveIconButtonTheme(
+            child: IconButton(
+              style: Styles.squareIconButtonStyle(
+                backgroundColor: theme.colorScheme.surfaceContainer,
+                selectedForegroundColor: theme.colorScheme.primary,
+              ),
+              onPressed: () => ref.run((tsx) async {
+                return await tsx
+                    .get(customListCommandsProvider(me?.id))
+                    .setFollow(tsx, list, idx == -1);
+              }),
+              isSelected: idx != -1,
+              icon: const Icon(Icons.bookmark_border),
+              selectedIcon: const Icon(Icons.bookmark),
+              tooltip: idx == -1 ? t.ui.follow : t.ui.unfollow,
             ),
-            onPressed: () => ref.run((tsx) async {
-              return await tsx
-                  .get(customListCommandsProvider(me?.id))
-                  .setFollow(tsx, list, idx == -1);
-            }),
-            icon: Icon(
-              idx == -1 ? Icons.bookmark_border : Icons.bookmark,
-              color: idx == -1 ? null : theme.colorScheme.primary,
-            ),
-            tooltip: idx == -1 ? t.ui.follow : t.ui.unfollow,
           ),
         if (list.user != null && me != null && list.user!.id == me.id)
-          IconButton(
-            style: Styles.squareIconButtonStyle(
-              backgroundColor: theme.colorScheme.surfaceContainer,
+          ExpressiveIconButtonTheme(
+            child: IconButton(
+              style: Styles.squareIconButtonStyle(
+                backgroundColor: theme.colorScheme.surfaceContainer,
+              ),
+              onPressed: () {
+                MangaDexEditListRoute(
+                  listId: list.id,
+                  list: list,
+                ).push(context);
+              },
+              icon: const Icon(Icons.edit),
+              tooltip: t.ui.edit,
             ),
-            onPressed: () {
-              MangaDexEditListRoute(listId: list.id, list: list).push(context);
-            },
-            icon: const Icon(Icons.edit),
-            tooltip: t.ui.edit,
           ),
         const SizedBox.shrink(),
       ],

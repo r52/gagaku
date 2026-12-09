@@ -225,24 +225,26 @@ class TrackingButton extends ConsumerWidget {
             .length;
     final theme = Theme.of(context);
 
-    return IconButton(
-      tooltip: context.t.webSources.trackers.tracking,
-      style: Styles.squareIconButtonStyle(
-        backgroundColor: theme.colorScheme.surface.withAlpha(200),
-      ),
-      onPressed: () => showModalBottomSheet<void>(
-        context: context,
-        // The app theme makes bottom sheets transparent by default.
-        backgroundColor: theme.colorScheme.surfaceContainerHigh,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (context) => TrackingSheet(series: tracked, title: title),
-      ),
-      icon: Badge(
-        isLabelVisible: linked > 0,
-        // Keep the tooltip as the accessible label; the count is visual.
-        label: ExcludeSemantics(child: Text('$linked')),
-        child: Icon(linked > 0 ? Icons.bookmark_added : Icons.bookmark_add),
+    return ExpressiveIconButtonTheme(
+      child: IconButton(
+        tooltip: context.t.webSources.trackers.tracking,
+        style: Styles.squareIconButtonStyle(
+          backgroundColor: theme.colorScheme.surface.withAlpha(200),
+        ),
+        onPressed: () => showModalBottomSheet<void>(
+          context: context,
+          // The app theme makes bottom sheets transparent by default.
+          backgroundColor: theme.colorScheme.surfaceContainerHigh,
+          isScrollControlled: true,
+          showDragHandle: true,
+          builder: (context) => TrackingSheet(series: tracked, title: title),
+        ),
+        icon: Badge(
+          isLabelVisible: linked > 0,
+          // Keep the tooltip as the accessible label; the count is visual.
+          label: ExcludeSemantics(child: Text('$linked')),
+          child: Icon(linked > 0 ? Icons.bookmark_added : Icons.bookmark_add),
+        ),
       ),
     );
   }

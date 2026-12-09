@@ -581,19 +581,24 @@ class GridMangaItem extends HookConsumerWidget {
         : Align(
             alignment: Alignment.topRight,
             child: MenuAnchor(
-              builder: (context, controller, child) => IconButton(
-                style: Styles.squareIconButtonStyle(
-                  backgroundColor: theme.colorScheme.surface.withAlpha(200),
-                ),
-                onPressed: () {
-                  if (controller.isOpen) {
-                    controller.close();
-                  } else {
-                    controller.open();
-                  }
-                },
-                icon: child!,
-              ),
+              builder: (context, controller, child) =>
+                  ExpressiveIconButtonTheme(
+                    child: IconButton(
+                      style: Styles.squareIconButtonStyle(
+                        backgroundColor: theme.colorScheme.surface.withAlpha(
+                          200,
+                        ),
+                      ),
+                      onPressed: () {
+                        if (controller.isOpen) {
+                          controller.close();
+                        } else {
+                          controller.open();
+                        }
+                      },
+                      icon: child!,
+                    ),
+                  ),
               menuChildren: [
                 if (showSearchButton)
                   MenuItemButton(
@@ -667,10 +672,13 @@ class GridMangaItem extends HookConsumerWidget {
 }
 
 class FavoritesButton extends ConsumerWidget {
-  const FavoritesButton({super.key, required this.link, this.borderRadius});
+  const FavoritesButton({super.key, required this.link, this.square = false});
 
   final HistoryLink link;
-  final BorderRadiusGeometry? borderRadius;
+
+  /// Uses the Material 3 Expressive square shape (to match neighbouring
+  /// [Styles.squareIconButtonStyle] buttons) instead of a circle.
+  final bool square;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -727,16 +735,18 @@ class FavoritesButton extends ConsumerWidget {
 
     return MenuAnchor(
       builder: (context, controller, child) {
-        return Tooltip(
+        final button = Tooltip(
           message: tr.mangaActions.favorite,
           child: IconButton(
-            style: IconButton.styleFrom(
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              backgroundColor: theme.colorScheme.surface.withAlpha(200),
-              shape: borderRadius == null
-                  ? const CircleBorder()
-                  : RoundedRectangleBorder(borderRadius: borderRadius!),
-            ),
+            style: square
+                ? Styles.squareIconButtonStyle(
+                    backgroundColor: theme.colorScheme.surface.withAlpha(200),
+                  )
+                : IconButton.styleFrom(
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    backgroundColor: theme.colorScheme.surface.withAlpha(200),
+                    shape: const CircleBorder(),
+                  ),
             onPressed: () {
               if (controller.isOpen) {
                 controller.close();
@@ -747,6 +757,8 @@ class FavoritesButton extends ConsumerWidget {
             icon: child!,
           ),
         );
+
+        return square ? ExpressiveIconButtonTheme(child: button) : button;
       },
       menuChildren: menuChildren,
       child: Icon(

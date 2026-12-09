@@ -27,6 +27,7 @@ class UpdateInfo {
   const UpdateInfo({
     required this.version,
     this.commitSha,
+    this.buildTimestamp,
     required this.releaseUrl,
     required this.publishedAt,
     this.androidAsset,
@@ -34,9 +35,16 @@ class UpdateInfo {
 
   final String version;
   final String? commitSha;
+
+  /// UTC build time of a beta release, when its notes record one.
+  final DateTime? buildTimestamp;
   final String releaseUrl;
   final DateTime publishedAt;
   final AndroidUpdateAsset? androidAsset;
+
+  /// Stable key for ignoring or snoozing this release: the build commit for
+  /// beta (whose `dev-preview` tag is replaced in place), else the version.
+  String get identity => commitSha ?? version;
 }
 
 /// Result of an update check.
@@ -85,6 +93,9 @@ final updateCheckerIsReleaseBuildProvider = Provider<bool>(
 
 @riverpod
 class UpdateChecker extends _$UpdateChecker {
+  /// When release data was last fetched successfully.
+  DateTime? _fetchedAt;
+
   @override
   FutureOr<UpdateResult> build() async {
     return _checkForUpdates();
@@ -95,10 +106,63 @@ class UpdateChecker extends _$UpdateChecker {
   Future<UpdateResult> checkNow() async {
     state = const AsyncLoading();
     final result = await AsyncValue.guard(() => _checkForUpdates(force: true));
+    if (result case AsyncData(value: UpdateResultAvailable())) {
+      // An explicit check announces the update again, even if it was snoozed.
+      await ref.read(updateMetadataStoreProvider).clearSnoozedUpdate();
+    }
     if (ref.mounted) {
       state = result;
     }
     return result.requireValue;
+  }
+
+  /// Returns the release to show in the update dialog, or `null` when no
+  /// update remains.
+  ///
+  /// [info] is returned as-is while the release data it came from is younger
+  /// than the cooldown. Older data is refetched first, so a long-running
+  /// session does not offer a release that has since been superseded. The
+  /// refreshed release counts as announced: it is snoozed before publication
+  /// so the app-level listener does not also show a snackbar for it. When the
+  /// refetch fails, [info] is returned and the next call retries.
+  Future<UpdateInfo?> refreshForDialog(UpdateInfo info) async {
+    final settings = ref.read(gagakuSettingsProvider);
+    final now = ref.read(updateCheckerNowProvider)();
+    final fetchedAt = _fetchedAt;
+    final cooldown = Duration(hours: settings.updateCheckCooldownHours);
+    if (fetchedAt != null && now.difference(fetchedAt) < cooldown) {
+      return info;
+    }
+
+    final result = await AsyncValue.guard(() => _checkForUpdates(force: true));
+    switch (result) {
+      case AsyncData(value: UpdateResultUpToDate(checked: false)) ||
+          AsyncError():
+        return info;
+      case AsyncData(value: UpdateResultAvailable(info: final fresh)):
+        await ref
+            .read(updateMetadataStoreProvider)
+            .snoozeUpdate(fresh.identity);
+        if (ref.mounted) state = result;
+        return fresh;
+      case AsyncData():
+        if (ref.mounted) state = result;
+        return null;
+      case AsyncLoading():
+        return info;
+    }
+  }
+
+  /// Ignores [info] and stops surfacing it for the rest of this session.
+  Future<void> ignore(UpdateInfo info) async {
+    await ref
+        .read(updateMetadataStoreProvider)
+        .ignoreUpdate(info.identity, ref.read(updateCheckerNowProvider)());
+    if (!ref.mounted) return;
+    if (state case AsyncData(value: UpdateResultAvailable(info: final current))
+        when current.identity == info.identity) {
+      state = AsyncData(UpdateResultIgnored(current));
+    }
   }
 
   Future<UpdateResult> _checkForUpdates({bool force = false}) async {
@@ -113,11 +177,13 @@ class UpdateChecker extends _$UpdateChecker {
       return const UpdateResultUpToDate();
     }
 
-    // Check cooldown.
+    // Check cooldown. A snoozed update has not been acted on, so it bypasses
+    // the cooldown: the fresh fetch keeps it visible and replaces a release
+    // that has since been superseded.
     final now = ref.read(updateCheckerNowProvider)();
     final metadata = ref.read(updateMetadataStoreProvider);
     final lastCheck = metadata.lastUpdateCheck;
-    if (!force && lastCheck != null) {
+    if (!force && lastCheck != null && metadata.snoozedUpdate == null) {
       final elapsed = now.difference(lastCheck);
       final cooldown = Duration(hours: settings.updateCheckCooldownHours);
       if (elapsed < cooldown) {
@@ -132,6 +198,7 @@ class UpdateChecker extends _$UpdateChecker {
     final UpdateInfo? info;
     try {
       info = await _fetchLatestRelease(settings.updateChannel);
+      if (info != null) _fetchedAt = now;
     } catch (e, st) {
       logger.w('Update check failed', error: e, stackTrace: st);
       return const UpdateResultUpToDate();
@@ -155,9 +222,7 @@ class UpdateChecker extends _$UpdateChecker {
     }
 
     // Check if ignored.
-    final isIgnored = metadata.ignoredUpdates.contains(
-      settings.updateChannel == 'beta' ? info.commitSha : info.version,
-    );
+    final isIgnored = metadata.ignoredUpdates.contains(info.identity);
 
     return isIgnored ? UpdateResultIgnored(info) : UpdateResultAvailable(info);
   }
@@ -235,10 +300,15 @@ class UpdateChecker extends _$UpdateChecker {
         final shaMatch = RegExp(r'Built from commit ([0-9a-f]{40})')
             .firstMatch(body);
         final commitSha = shaMatch?.group(1);
+        final timestampMatch = RegExp(r'Built at (\S+)').firstMatch(body);
+        final buildTimestamp = timestampMatch == null
+            ? null
+            : parseBuildTimestamp(timestampMatch.group(1)!);
 
         devPreview = UpdateInfo(
           version: data['name'] as String? ?? 'Dev Preview',
           commitSha: commitSha,
+          buildTimestamp: buildTimestamp,
           releaseUrl: data['html_url'] as String,
           publishedAt: DateTime.parse(data['published_at'] as String),
           androidAsset: AndroidUpdateAsset.fromReleaseJson(data),
@@ -265,13 +335,45 @@ class UpdateChecker extends _$UpdateChecker {
     if (channel == 'stable') {
       return isStableUpdateAvailable(remoteVersion: info.version);
     } else {
-      // Beta: compare commit SHA.
-      if (kCommitSha == 'unknown' || info.commitSha == null) {
-        return false;
-      }
-      return kCommitSha != info.commitSha;
+      return isBetaUpdateAvailable(
+        remoteCommitSha: info.commitSha,
+        remoteBuildTimestamp: info.buildTimestamp,
+      );
     }
   }
+}
+
+/// Whether a `dev-preview` build should replace the running beta build.
+///
+/// A build from a different commit is an update only when it was built later,
+/// so unpublished test builds newer than the published preview stay quiet.
+/// When either build time is unknown, such as a preview published before its
+/// notes recorded one, any commit difference counts.
+bool isBetaUpdateAvailable({
+  String currentCommitSha = kCommitSha,
+  String currentBuildTimestamp = kBuildTimestamp,
+  required String? remoteCommitSha,
+  required DateTime? remoteBuildTimestamp,
+}) {
+  if (currentCommitSha == 'unknown' || remoteCommitSha == null) {
+    return false;
+  }
+  if (currentCommitSha == remoteCommitSha) {
+    return false;
+  }
+  final current = parseBuildTimestamp(currentBuildTimestamp);
+  if (current == null || remoteBuildTimestamp == null) {
+    return true;
+  }
+  return remoteBuildTimestamp.isAfter(current);
+}
+
+/// Parses an ISO 8601 build timestamp, or returns `null` unless it carries a
+/// UTC offset. Offset-less values are local times from older builds and cannot
+/// be compared across machines.
+DateTime? parseBuildTimestamp(String value) {
+  final parsed = DateTime.tryParse(value.trim());
+  return parsed != null && parsed.isUtc ? parsed : null;
 }
 
 bool shouldRecordUpdateCheck(UpdateResult result) => switch (result) {
@@ -395,12 +497,7 @@ void showUpdateDialog(
             builder: (context, ref, child) {
               return TextButton(
                 onPressed: () async {
-                  await ref
-                      .read(updateMetadataStoreProvider)
-                      .ignoreUpdate(
-                        info.commitSha ?? info.version,
-                        ref.read(updateCheckerNowProvider)(),
-                      );
+                  await ref.read(updateCheckerProvider.notifier).ignore(info);
                   if (dialogContext.mounted) {
                     Navigator.of(dialogContext).pop();
                   }

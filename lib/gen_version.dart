@@ -25,7 +25,7 @@ Builder versionBuilderFactory(BuilderOptions options) {
 
     String outputContents = constantDeclarationsFromMap(result, 'kFlutter');
     outputContents +=
-        '\nconst kBuildTimestamp = \'${DateTime.now().toIso8601String()}\';\n';
+        '\nconst kBuildTimestamp = \'${buildTimestamp().toIso8601String()}\';\n';
 
     final pubspec = File('pubspec.yaml');
     final pcont = pubspec.readAsStringSync();
@@ -51,6 +51,29 @@ Builder versionBuilderFactory(BuilderOptions options) {
   }
 
   return VersionBuilder();
+}
+
+/// The UTC build time, truncated to whole seconds.
+///
+/// CI sets `SOURCE_DATE_EPOCH` (seconds since the Unix epoch) so that every
+/// platform build and the `dev-preview` release notes share one timestamp,
+/// which the beta update check compares. Local builds use the current time.
+DateTime buildTimestamp() {
+  final epoch = int.tryParse(
+    Platform.environment['SOURCE_DATE_EPOCH']?.trim() ?? '',
+  );
+  if (epoch != null) {
+    return DateTime.fromMillisecondsSinceEpoch(epoch * 1000, isUtc: true);
+  }
+  final now = DateTime.now().toUtc();
+  return DateTime.utc(
+    now.year,
+    now.month,
+    now.day,
+    now.hour,
+    now.minute,
+    now.second,
+  );
 }
 
 String constantDeclarationsFromMap(
