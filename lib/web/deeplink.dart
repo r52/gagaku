@@ -116,23 +116,49 @@ class PBLinkDelegate {
     }
   }
 
-  OnEnterResult resumePendingAfter(BuildContext context, GoRouterState state) {
+  OnEnterResult resumePendingAfter(
+    BuildContext context,
+    GoRouterState state,
+    GoRouter router,
+  ) {
     if (state.uri.path != '/' || _pendingUri == null) {
       return const Allow();
     }
 
     return Allow(
       then: () async {
-        // Allow.then runs after `/` is committed, so dialog routes can safely
-        // push onto an established navigator stack.
         final execution = _pendingExecution;
         _pendingUri = null;
         _pendingExecution = null;
 
+        if (execution == null) return;
+
+        // Allow.then can run before `/` is committed. A push at that point
+        // would build on an empty stack and supersede the root navigation.
+        await _firstRouteCommitted(router.routerDelegate);
+
         if (!context.mounted) return;
-        await execution?.runRecovered();
+        await execution.runRecovered();
       },
     );
+  }
+
+  Future<void> _firstRouteCommitted(GoRouterDelegate delegate) async {
+    if (delegate.currentConfiguration.isNotEmpty) return;
+
+    final committed = Completer<void>();
+    void onChanged() {
+      if (delegate.currentConfiguration.isNotEmpty && !committed.isCompleted) {
+        committed.complete();
+      }
+    }
+
+    delegate.addListener(onChanged);
+    try {
+      await committed.future;
+    } finally {
+      delegate.removeListener(onChanged);
+    }
   }
 
   FutureOr<OnEnterResult> handleAddRepo(

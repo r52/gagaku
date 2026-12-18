@@ -208,7 +208,7 @@ class App extends HookConsumerWidget {
                     router,
                     _routingErrorLocation,
                   ) ??
-                  PBLinkDelegate().resumePendingAfter(context, next);
+                  PBLinkDelegate().resumePendingAfter(context, next, router);
           }
         },
   );
