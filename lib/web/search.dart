@@ -32,9 +32,7 @@ class ExtensionSearchPage extends StatelessWidget {
       provider: installedSourcesProvider,
       loadingBuilder: (context, progress) => Scaffold(
         appBar: AppBar(leading: const BackButton()),
-        body: Center(
-          child: CircularProgressIndicator(value: progress?.toDouble()),
-        ),
+        body: Center(child: LoadingIndicator(value: progress?.toDouble())),
       ),
       errorBuilder: (context, child, _, _) => Scaffold(
         appBar: AppBar(leading: const BackButton()),
@@ -236,7 +234,7 @@ class _ExtensionSearchWidgetState extends ConsumerState<ExtensionSearchWidget> {
               }
 
               if (future.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator());
+                return const Center(child: LoadingIndicator());
               }
 
               final options = future.data;
@@ -475,13 +473,13 @@ class ExtensionAdvancedSearchPage extends HookConsumerWidget {
     }, [source, query]);
     final future = useFuture(results);
 
-    Widget body = const Center(child: CircularProgressIndicator());
+    Widget body = const Center(child: LoadingIndicator());
 
     if (future.hasError) {
       body = ErrorList(error: future.error!, stackTrace: future.stackTrace!);
     } else if (future.connectionState == ConnectionState.waiting ||
         !future.hasData) {
-      body = const Center(child: CircularProgressIndicator());
+      body = const Center(child: LoadingIndicator());
     }
 
     if (future.data != null) {

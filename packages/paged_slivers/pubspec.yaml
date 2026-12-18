@@ -12,7 +12,7 @@ dependencies:
   flutter:
     sdk: flutter
   animations: ^3.0.0
-  material_ui: ^1.10.0
+  material_ui: ^1.14.0
   super_sliver_list: ^0.4.0
 
 dev_dependencies:

@@ -1,7 +1,7 @@
 import 'package:animations/animations.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// A centered [CircularProgressIndicator].
+/// A centered [LoadingIndicator].
 class PagedProgressIndicator extends StatelessWidget {
   const PagedProgressIndicator({super.key, required this.padding});
 
@@ -17,7 +17,7 @@ class PagedProgressIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: padding,
-      child: const Center(child: CircularProgressIndicator()),
+      child: const Center(child: LoadingIndicator()),
     );
   }
 }

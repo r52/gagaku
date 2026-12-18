@@ -192,9 +192,7 @@ class SourceManager extends HookConsumerWidget {
     if (availableSources.connectionState == ConnectionState.waiting &&
         !availableSources.hasData) {
       slivers.add(
-        const SliverFillRemaining(
-          child: Center(child: CircularProgressIndicator()),
-        ),
+        const SliverFillRemaining(child: Center(child: LoadingIndicator())),
       );
     } else if (availableSources.hasError) {
       slivers.add(
@@ -734,7 +732,7 @@ class InstallExtensionsDialog extends HookConsumerWidget {
             Text(tr.webSources.source.install.warning),
             const SizedBox(height: 16),
             if (snapshot.connectionState == ConnectionState.waiting)
-              const Center(child: CircularProgressIndicator())
+              const Center(child: LoadingIndicator())
             else if (snapshot.hasError ||
                 !snapshot.hasData ||
                 snapshot.data!.isEmpty)

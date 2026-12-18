@@ -999,7 +999,7 @@ class _MangaDexFilterWidget extends HookWidget {
             },
           );
         },
-        loadingWidget: const Center(child: CircularProgressIndicator()),
+        loadingWidget: const Center(child: LoadingIndicator()),
       ),
     );
   }

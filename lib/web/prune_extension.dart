@@ -75,7 +75,7 @@ class PruneExtensionDialog extends HookConsumerWidget {
               const Center(
                 child: Padding(
                   padding: EdgeInsets.all(16.0),
-                  child: CircularProgressIndicator(),
+                  child: LoadingIndicator(),
                 ),
               ),
             ] else if (totalStale > 0) ...[

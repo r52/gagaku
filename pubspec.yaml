@@ -91,7 +91,7 @@ dependencies:
       url: https://github.com/r52/fjs.git
       ref: gagaku
 
-  material_ui: ^1.10.0
+  material_ui: ^1.14.0
   material_hooks: ^0.1.0
   cupertino_ui: ^1.0.0
 

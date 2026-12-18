@@ -84,7 +84,7 @@ class MangaDexLoginWidget extends ConsumerWidget {
                       decoration: TextDecoration.none,
                     ),
                   ),
-                  CircularProgressIndicator(value: progress?.toDouble()),
+                  LoadingIndicator(value: progress?.toDouble()),
                 ],
               ),
             ),

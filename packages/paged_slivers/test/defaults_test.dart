@@ -18,7 +18,7 @@ void main() {
     tester,
   ) async {
     await pumpBuilt(tester, testStatusBuilders.buildFirstProgress);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LoadingIndicator), findsOneWidget);
     expect(
       tester
           .widget<PagedProgressIndicator>(find.byType(PagedProgressIndicator))

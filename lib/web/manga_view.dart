@@ -91,9 +91,7 @@ class WebMangaViewPage extends ConsumerWidget {
             onPressed: () => WebMangaViewPage._handleBack(context),
           ),
         ),
-        body: Center(
-          child: CircularProgressIndicator(value: progress?.toDouble()),
-        ),
+        body: Center(child: LoadingIndicator(value: progress?.toDouble())),
       ),
       errorBuilder: (context, child, _, _) => Scaffold(
         appBar: AppBar(

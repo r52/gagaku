@@ -183,7 +183,7 @@ class _LocalDocumentReaderScreenState extends State<LocalDocumentReaderScreen> {
             children: [
               switch (state.phase) {
                 LocalDocumentSessionPhase.loading => const Center(
-                  child: CircularProgressIndicator(),
+                  child: LoadingIndicator(),
                 ),
                 LocalDocumentSessionPhase.failure => Center(
                   child: Padding(

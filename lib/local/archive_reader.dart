@@ -156,7 +156,7 @@ class ArchiveReaderWidget extends StatelessWidget {
                 decoration: TextDecoration.none,
               ),
             ),
-            const CircularProgressIndicator(),
+            const LoadingIndicator(),
           ],
         ),
       ),

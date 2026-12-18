@@ -318,9 +318,7 @@ class ExtensionHomePage extends StatelessWidget {
       provider: getExtensionFromIdProvider(sourceId),
       loadingBuilder: (context, progress) => Scaffold(
         appBar: AppBar(leading: const BackButton()),
-        body: Center(
-          child: CircularProgressIndicator(value: progress?.toDouble()),
-        ),
+        body: Center(child: LoadingIndicator(value: progress?.toDouble())),
       ),
       errorBuilder: (context, child, _, _) => Scaffold(
         appBar: AppBar(leading: const BackButton()),
@@ -528,9 +526,7 @@ class ExtensionHomeWidget extends HookConsumerWidget {
     } else if (homepageSnapshot.connectionState == ConnectionState.waiting ||
         !homepageSnapshot.hasData) {
       slivers.add(
-        const SliverToBoxAdapter(
-          child: Center(child: CircularProgressIndicator()),
-        ),
+        const SliverToBoxAdapter(child: Center(child: LoadingIndicator())),
       );
     }
 

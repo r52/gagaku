@@ -199,7 +199,7 @@ void main() {
 
       final other = surface('6');
       expect(other.textStyle?.color, colorScheme.onSurfaceVariant);
-      expect(other.shape, isA<CircleBorder>());
+      expect(other.shape, isA<StadiumBorder>());
     });
 
     testWidgets('announces pages and the selection', (tester) async {

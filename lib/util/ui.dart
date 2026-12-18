@@ -951,7 +951,7 @@ class ListSpinner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5.0),
-      child: Center(child: CircularProgressIndicator(value: progress)),
+      child: Center(child: LoadingIndicator(value: progress)),
     );
   }
 }
@@ -1055,7 +1055,7 @@ class SimpleFutureBuilder<T> extends HookWidget {
         return loadingBuilder!(context);
       }
 
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: LoadingIndicator());
     }
 
     return builder(context, future.data);

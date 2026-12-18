@@ -28,7 +28,7 @@ class MangaDexLoginWidget extends StatelessWidget {
           ),
         );
       },
-      loadingWidget: const Center(child: CircularProgressIndicator()),
+      loadingWidget: const Center(child: LoadingIndicator()),
     );
   }
 }
