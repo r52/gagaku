@@ -145,44 +145,38 @@ class PageNumberBar extends StatelessWidget {
     final count = math.max(pageCount, 1);
     final current = currentPage.clamp(0, count - 1);
 
-    return TextButtonTheme(
-      data: TextButtonThemeData(
-        style: TextButtonTheme.of(context).style,
-        variant: StyleVariant.material3Expressive,
-      ),
-      child: SizedBox(
-        height: slotExtent,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final slots = constraints.maxWidth.isFinite
-                ? (constraints.maxWidth / slotExtent).floor()
-                : count;
-            final items = pageNumberSlots(
-              pageCount: count,
-              currentPage: current,
-              slots: slots,
-            );
+    return SizedBox(
+      height: slotExtent,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final slots = constraints.maxWidth.isFinite
+              ? (constraints.maxWidth / slotExtent).floor()
+              : count;
+          final items = pageNumberSlots(
+            pageCount: count,
+            currentPage: current,
+            slots: slots,
+          );
 
-            return Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (final (position, slot) in items.indexed)
-                  switch (slot) {
-                    PageNumberSlotPage(:final index) => _PageNumberButton(
-                      key: ValueKey(index),
-                      index: index,
-                      pageCount: count,
-                      selected: index == current,
-                      onPageChanged: onPageChanged,
-                    ),
-                    PageNumberSlotGap() => _PageNumberGap(
-                      key: ValueKey(('gap', position)),
-                    ),
-                  },
-              ],
-            );
-          },
-        ),
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (final (position, slot) in items.indexed)
+                switch (slot) {
+                  PageNumberSlotPage(:final index) => _PageNumberButton(
+                    key: ValueKey(index),
+                    index: index,
+                    pageCount: count,
+                    selected: index == current,
+                    onPageChanged: onPageChanged,
+                  ),
+                  PageNumberSlotGap() => _PageNumberGap(
+                    key: ValueKey(('gap', position)),
+                  ),
+                },
+            ],
+          );
+        },
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gagaku/i18n/strings.g.dart';
 import 'package:gagaku/util/page_number_bar.dart';
+import 'package:gagaku/util/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Renders slots one-based, with `…` for gaps, e.g. `1 … 4 5 6 … 10`.
@@ -133,7 +134,7 @@ void main() {
       await tester.pumpWidget(
         TranslationProvider(
           child: MaterialApp(
-            theme: ThemeData(colorScheme: colorScheme),
+            theme: ThemeData(colorScheme: colorScheme).withExpressiveButtons(),
             home: Scaffold(
               body: Center(
                 child: SizedBox(

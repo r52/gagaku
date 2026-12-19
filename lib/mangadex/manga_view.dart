@@ -415,18 +415,16 @@ class _MangaMetadataColumn extends HookWidget {
                                 ),
                               );
                             }),
-                        trailing: ExpressiveIconButtonTheme(
-                          child: IconButton(
-                            tooltip: tr.webSources.searchWithExt,
-                            style: Styles.squareIconButtonStyle(
-                              backgroundColor: theme.colorScheme.surface
-                                  .withAlpha(200),
-                            ),
-                            onPressed: () => ExtensionSearchRoute(
-                              query: SearchQuery(title: entry.first.value),
-                            ).push(context),
-                            icon: const Icon(Icons.search),
+                        trailing: IconButton(
+                          tooltip: tr.webSources.searchWithExt,
+                          style: Styles.squareIconButtonStyle(
+                            backgroundColor: theme.colorScheme.surface
+                                .withAlpha(200),
                           ),
+                          onPressed: () => ExtensionSearchRoute(
+                            query: SearchQuery(title: entry.first.value),
+                          ).push(context),
+                          icon: const Icon(Icons.search),
                         ),
                       ),
                     ),
@@ -1105,28 +1103,26 @@ class _FollowingStatusButton extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
-    return ExpressiveIconButtonTheme(
-      child: IconButton(
-        padding: EdgeInsets.zero,
-        tooltip: following ? tr.mangaActions.unfollow : tr.mangaActions.follow,
-        style: Styles.squareIconButtonStyle(
-          backgroundColor: theme.colorScheme.surface.withAlpha(200),
-          selectedForegroundColor: theme.colorScheme.primary,
-        ),
-        onPressed: isLoading
-            ? null
-            : () async {
-                bool set = !following;
-                followStatusMutation(manga).run(ref, (ref) async {
-                  return await ref
-                      .get(followingStatusProvider(manga).notifier)
-                      .set(set);
-                });
-              },
-        isSelected: following,
-        icon: const Icon(Icons.notifications_off_outlined),
-        selectedIcon: const Icon(Icons.notifications_active),
+    return IconButton(
+      padding: EdgeInsets.zero,
+      tooltip: following ? tr.mangaActions.unfollow : tr.mangaActions.follow,
+      style: Styles.squareIconButtonStyle(
+        backgroundColor: theme.colorScheme.surface.withAlpha(200),
+        selectedForegroundColor: theme.colorScheme.primary,
       ),
+      onPressed: isLoading
+          ? null
+          : () async {
+              bool set = !following;
+              followStatusMutation(manga).run(ref, (ref) async {
+                return await ref
+                    .get(followingStatusProvider(manga).notifier)
+                    .set(set);
+              });
+            },
+      isSelected: following,
+      icon: const Icon(Icons.notifications_off_outlined),
+      selectedIcon: const Icon(Icons.notifications_active),
     );
   }
 }
@@ -1214,24 +1210,22 @@ class _RatingMenu extends HookConsumerWidget {
 
     return MenuAnchor(
       builder: (context, controller, child) {
-        return ExpressiveIconButtonTheme(
-          child: IconButton(
-            style: Styles.squareIconButtonStyle(
-              backgroundColor: hasRating
-                  ? theme.colorScheme.primaryContainer
-                  : theme.colorScheme.surface.withAlpha(200),
-            ),
-            onPressed: isLoading
-                ? null
-                : () {
-                    if (controller.isOpen) {
-                      controller.close();
-                    } else {
-                      controller.open();
-                    }
-                  },
-            icon: child!,
+        return IconButton(
+          style: Styles.squareIconButtonStyle(
+            backgroundColor: hasRating
+                ? theme.colorScheme.primaryContainer
+                : theme.colorScheme.surface.withAlpha(200),
           ),
+          onPressed: isLoading
+              ? null
+              : () {
+                  if (controller.isOpen) {
+                    controller.close();
+                  } else {
+                    controller.open();
+                  }
+                },
+          icon: child!,
         );
       },
       menuChildren: [
@@ -1293,22 +1287,20 @@ class _UserListsMenu extends ConsumerWidget {
 
     return MenuAnchor(
       builder: (context, controller, child) {
-        return ExpressiveIconButtonTheme(
-          child: IconButton(
-            style: Styles.squareIconButtonStyle(
-              backgroundColor: theme.colorScheme.surface.withAlpha(200),
-            ),
-            onPressed: isLoading
-                ? null
-                : () {
-                    if (controller.isOpen) {
-                      controller.close();
-                    } else {
-                      controller.open();
-                    }
-                  },
-            icon: child!,
+        return IconButton(
+          style: Styles.squareIconButtonStyle(
+            backgroundColor: theme.colorScheme.surface.withAlpha(200),
           ),
+          onPressed: isLoading
+              ? null
+              : () {
+                  if (controller.isOpen) {
+                    controller.close();
+                  } else {
+                    controller.open();
+                  }
+                },
+          icon: child!,
         );
       },
       menuChildren: [
@@ -1556,20 +1548,18 @@ class _MangaDexMoreMenu extends StatelessWidget {
     final theme = Theme.of(context);
 
     return MenuAnchor(
-      builder: (context, controller, child) => ExpressiveIconButtonTheme(
-        child: IconButton(
-          style: Styles.squareIconButtonStyle(
-            backgroundColor: theme.colorScheme.surface.withAlpha(200),
-          ),
-          onPressed: () {
-            if (controller.isOpen) {
-              controller.close();
-            } else {
-              controller.open();
-            }
-          },
-          icon: const Icon(Icons.more_vert),
+      builder: (context, controller, child) => IconButton(
+        style: Styles.squareIconButtonStyle(
+          backgroundColor: theme.colorScheme.surface.withAlpha(200),
         ),
+        onPressed: () {
+          if (controller.isOpen) {
+            controller.close();
+          } else {
+            controller.open();
+          }
+        },
+        icon: const Icon(Icons.more_vert),
       ),
       menuChildren: [
         MenuItemButton(
