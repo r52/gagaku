@@ -18,6 +18,7 @@ import 'package:gagaku/sync/service.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gagaku/update_checker.dart';
 import 'package:gagaku/update_installer.dart';
+import 'package:gagaku/util/router_back_handler.dart';
 import 'package:gagaku/util/ui.dart' show ExpressiveButtons;
 import 'package:gagaku/util/util.dart';
 import 'package:gagaku/web/deeplink.dart';
@@ -258,7 +259,12 @@ class App extends HookConsumerWidget {
     return MaterialApp.router(
       title: 'Gagaku',
       // Bridge theme/localizations for dependencies still using SDK Material.
-      builder: (context, child) => MaterialUiCompatibilityBridge(child: child!),
+      builder: (context, child) => MaterialUiCompatibilityBridge(
+        child: RouterBackHandler(
+          routerDelegate: _router.routerDelegate,
+          child: child!,
+        ),
+      ),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: AppLocaleUtils.supportedLocales,
       locale: TranslationProvider.of(context).flutterLocale,
