@@ -203,9 +203,7 @@ class WebSourceHistoryPage extends HookConsumerWidget {
         controller: scrollController,
         slivers: [
           appBar,
-          const SliverFillRemaining(
-            child: Center(child: CircularProgressIndicator()),
-          ),
+          const SliverFillRemaining(child: Center(child: LoadingIndicator())),
         ],
       ),
     };

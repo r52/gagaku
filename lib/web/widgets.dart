@@ -581,24 +581,19 @@ class GridMangaItem extends HookConsumerWidget {
         : Align(
             alignment: Alignment.topRight,
             child: MenuAnchor(
-              builder: (context, controller, child) =>
-                  ExpressiveIconButtonTheme(
-                    child: IconButton(
-                      style: Styles.squareIconButtonStyle(
-                        backgroundColor: theme.colorScheme.surface.withAlpha(
-                          200,
-                        ),
-                      ),
-                      onPressed: () {
-                        if (controller.isOpen) {
-                          controller.close();
-                        } else {
-                          controller.open();
-                        }
-                      },
-                      icon: child!,
-                    ),
-                  ),
+              builder: (context, controller, child) => IconButton(
+                style: Styles.squareIconButtonStyle(
+                  backgroundColor: theme.colorScheme.surface.withAlpha(200),
+                ),
+                onPressed: () {
+                  if (controller.isOpen) {
+                    controller.close();
+                  } else {
+                    controller.open();
+                  }
+                },
+                icon: child!,
+              ),
               menuChildren: [
                 if (showSearchButton)
                   MenuItemButton(
@@ -735,7 +730,7 @@ class FavoritesButton extends ConsumerWidget {
 
     return MenuAnchor(
       builder: (context, controller, child) {
-        final button = Tooltip(
+        return Tooltip(
           message: tr.mangaActions.favorite,
           child: IconButton(
             style: square
@@ -757,8 +752,6 @@ class FavoritesButton extends ConsumerWidget {
             icon: child!,
           ),
         );
-
-        return square ? ExpressiveIconButtonTheme(child: button) : button;
       },
       menuChildren: menuChildren,
       child: Icon(

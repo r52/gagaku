@@ -267,7 +267,7 @@ class LocalLibraryHomeScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 20),
-                        CircularProgressIndicator(value: progress?.toDouble()),
+                        LoadingIndicator(value: progress?.toDouble()),
                         if (progress != null)
                           Text(
                             '${(progress * 100).floor()}%',

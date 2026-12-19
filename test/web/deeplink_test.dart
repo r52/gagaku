@@ -70,6 +70,12 @@ void main() {
     expect(find.text('handled'), findsOneWidget);
     expect(find.text('routing error'), findsNothing);
     expect(callbackCount, 1);
+
+    // The handler's route must sit on top of root, not replace it.
+    expect(router.canPop(), isTrue);
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('root'), findsOneWidget);
   });
 
   testWidgets('warm Paperback link still runs exactly once', (tester) async {
@@ -222,7 +228,7 @@ GoRouter _createRouter(
       if (next.uri.scheme == PBLinkDelegate.scheme) {
         return delegate.process(context, next, router);
       }
-      return delegate.resumePendingAfter(context, next);
+      return delegate.resumePendingAfter(context, next, router);
     },
     onException: (context, state, router) {
       if (delegate.recoverInitialNavigation(state, router)) return;

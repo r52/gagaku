@@ -50,7 +50,7 @@ class WebSourceUpdatesPage extends HookConsumerWidget {
         slivers.add(
           const SliverFillRemaining(
             hasScrollBody: false,
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: LoadingIndicator()),
           ),
         );
       case AsyncError(:final error):
@@ -78,7 +78,7 @@ class WebSourceUpdatesPage extends HookConsumerWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   spacing: 10.0,
                   children: [
-                    const CircularProgressIndicator(),
+                    const LoadingIndicator(),
                     Text(
                       cancelling
                           ? tr.chapterFeed.stopping

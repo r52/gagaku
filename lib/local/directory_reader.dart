@@ -127,7 +127,7 @@ class DirectoryReaderWidget extends StatelessWidget {
                 decoration: TextDecoration.none,
               ),
             ),
-            const CircularProgressIndicator(),
+            const LoadingIndicator(),
           ],
         ),
       ),

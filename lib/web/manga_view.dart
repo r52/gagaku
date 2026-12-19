@@ -91,9 +91,7 @@ class WebMangaViewPage extends ConsumerWidget {
             onPressed: () => WebMangaViewPage._handleBack(context),
           ),
         ),
-        body: Center(
-          child: CircularProgressIndicator(value: progress?.toDouble()),
-        ),
+        body: Center(child: LoadingIndicator(value: progress?.toDouble())),
       ),
       errorBuilder: (context, child, _, _) => Scaffold(
         appBar: AppBar(
@@ -274,36 +272,32 @@ class _WebActionBar extends ConsumerWidget {
       spacing: 6.0,
       children: [
         FavoritesButton(link: link, square: true),
-        ExpressiveIconButtonTheme(
-          child: IconButton(
-            tooltip: tr.webSources.searchWithExt,
-            style: Styles.squareIconButtonStyle(
-              backgroundColor: theme.colorScheme.surface.withAlpha(200),
-            ),
-            onPressed: () => ExtensionSearchRoute(
-              initialSource: source,
-              query: SearchQuery(title: manga.title),
-            ).push(context),
-            icon: const Icon(Icons.search),
+        IconButton(
+          tooltip: tr.webSources.searchWithExt,
+          style: Styles.squareIconButtonStyle(
+            backgroundColor: theme.colorScheme.surface.withAlpha(200),
           ),
+          onPressed: () => ExtensionSearchRoute(
+            initialSource: source,
+            query: SearchQuery(title: manga.title),
+          ).push(context),
+          icon: const Icon(Icons.search),
         ),
         if (TrackingButton.isAvailable(ref, series))
           TrackingButton(series: series, title: manga.title),
         MenuAnchor(
-          builder: (context, controller, child) => ExpressiveIconButtonTheme(
-            child: IconButton(
-              style: Styles.squareIconButtonStyle(
-                backgroundColor: theme.colorScheme.surface.withAlpha(200),
-              ),
-              onPressed: () {
-                if (controller.isOpen) {
-                  controller.close();
-                } else {
-                  controller.open();
-                }
-              },
-              icon: const Icon(Icons.more_vert),
+          builder: (context, controller, child) => IconButton(
+            style: Styles.squareIconButtonStyle(
+              backgroundColor: theme.colorScheme.surface.withAlpha(200),
             ),
+            onPressed: () {
+              if (controller.isOpen) {
+                controller.close();
+              } else {
+                controller.open();
+              }
+            },
+            icon: const Icon(Icons.more_vert),
           ),
           menuChildren: [
             MenuItemButton(
@@ -425,20 +419,18 @@ class _WebMetadataList extends ConsumerWidget {
                                 ),
                               );
                             }),
-                    trailing: ExpressiveIconButtonTheme(
-                      child: IconButton(
-                        tooltip: tr.webSources.searchWithExt,
-                        style: Styles.squareIconButtonStyle(
-                          backgroundColor: theme.colorScheme.surface.withAlpha(
-                            200,
-                          ),
+                    trailing: IconButton(
+                      tooltip: tr.webSources.searchWithExt,
+                      style: Styles.squareIconButtonStyle(
+                        backgroundColor: theme.colorScheme.surface.withAlpha(
+                          200,
                         ),
-                        onPressed: () => ExtensionSearchRoute(
-                          initialSource: source,
-                          query: SearchQuery(title: alttitle),
-                        ).push(context),
-                        icon: const Icon(Icons.search),
                       ),
+                      onPressed: () => ExtensionSearchRoute(
+                        initialSource: source,
+                        query: SearchQuery(title: alttitle),
+                      ).push(context),
+                      icon: const Icon(Icons.search),
                     ),
                   ),
                 ),

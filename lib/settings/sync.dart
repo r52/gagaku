@@ -387,7 +387,7 @@ final class _SyncSettingsSectionState extends State<SyncSettingsSection> {
     final state = _state;
     const titleStyle = CommonTextStyles.twentyBold;
     if (state == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: LoadingIndicator());
     }
     final status = _service.status;
     final pending = state.dirtyGeneration - state.lastPublishedGeneration;

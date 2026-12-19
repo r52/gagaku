@@ -18,6 +18,8 @@ import 'package:gagaku/sync/service.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gagaku/update_checker.dart';
 import 'package:gagaku/update_installer.dart';
+import 'package:gagaku/util/router_back_handler.dart';
+import 'package:gagaku/util/ui.dart' show ExpressiveButtons;
 import 'package:gagaku/util/util.dart';
 import 'package:gagaku/web/deeplink.dart';
 import 'package:gagaku/web/model/model.dart' show extensionSourceProvider;
@@ -208,7 +210,7 @@ class App extends HookConsumerWidget {
                     router,
                     _routingErrorLocation,
                   ) ??
-                  PBLinkDelegate().resumePendingAfter(context, next);
+                  PBLinkDelegate().resumePendingAfter(context, next, router);
           }
         },
   );
@@ -257,7 +259,12 @@ class App extends HookConsumerWidget {
     return MaterialApp.router(
       title: 'Gagaku',
       // Bridge theme/localizations for dependencies still using SDK Material.
-      builder: (context, child) => MaterialUiCompatibilityBridge(child: child!),
+      builder: (context, child) => MaterialUiCompatibilityBridge(
+        child: RouterBackHandler(
+          routerDelegate: _router.routerDelegate,
+          child: child!,
+        ),
+      ),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: AppLocaleUtils.supportedLocales,
       locale: TranslationProvider.of(context).flutterLocale,
@@ -272,7 +279,7 @@ class App extends HookConsumerWidget {
           backgroundColor: Colors.transparent,
         ),
         useMaterial3: true,
-      ),
+      ).withExpressiveButtons(),
       darkTheme: ThemeData(
         brightness: Brightness.dark,
         colorScheme: ColorScheme.fromSeed(
@@ -285,7 +292,7 @@ class App extends HookConsumerWidget {
           backgroundColor: Colors.transparent,
         ),
         useMaterial3: true,
-      ),
+      ).withExpressiveButtons(),
       themeMode: config.themeMode,
       debugShowCheckedModeBanner: false,
       routerConfig: _router,

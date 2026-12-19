@@ -45,13 +45,13 @@ class ExtensionSettingsPage extends HookConsumerWidget {
     }, [source]);
     final future = useFuture(results);
 
-    Widget body = Center(child: CircularProgressIndicator());
+    Widget body = Center(child: LoadingIndicator());
 
     if (future.hasError) {
       body = ErrorList(error: future.error!, stackTrace: future.stackTrace!);
     } else if (future.connectionState == ConnectionState.waiting ||
         !future.hasData) {
-      body = Center(child: CircularProgressIndicator());
+      body = Center(child: LoadingIndicator());
     }
 
     if (future.data != null) {
@@ -128,13 +128,13 @@ class _FormBuilderState extends ConsumerState<FormBuilder> {
     final form = useListenable(widget.form);
     final future = useFuture(form.sections);
 
-    Widget body = Center(child: CircularProgressIndicator());
+    Widget body = Center(child: LoadingIndicator());
 
     if (future.hasError) {
       body = ErrorList(error: future.error!, stackTrace: future.stackTrace!);
     } else if (future.connectionState == ConnectionState.waiting ||
         !future.hasData) {
-      body = Center(child: CircularProgressIndicator());
+      body = Center(child: LoadingIndicator());
     }
 
     if (future.data != null) {
@@ -498,13 +498,13 @@ class NavigationRowBuilder extends HookConsumerWidget {
     );
     final future = useFuture(results);
 
-    Widget body = Center(child: CircularProgressIndicator());
+    Widget body = Center(child: LoadingIndicator());
 
     if (future.hasError) {
       body = ErrorList(error: future.error!, stackTrace: future.stackTrace!);
     } else if (future.connectionState == ConnectionState.waiting ||
         !future.hasData) {
-      body = Center(child: CircularProgressIndicator());
+      body = Center(child: LoadingIndicator());
     }
 
     if (future.data != null) {
@@ -1022,7 +1022,7 @@ class OAuthButtonRowBuilder extends ConsumerWidget {
                         content: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const CircularProgressIndicator(),
+                            const LoadingIndicator(),
                             const SizedBox(width: 16),
                             Text(context.t.auth.loggingIn),
                           ],

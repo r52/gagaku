@@ -93,9 +93,7 @@ class MangaDexReaderPage extends ConsumerWidget {
       provider: _fetchChapterDataProvider(chapterId),
       loadingBuilder: (context, progress) => Scaffold(
         appBar: AppBar(leading: const BackButton()),
-        body: Center(
-          child: CircularProgressIndicator(value: progress?.toDouble()),
-        ),
+        body: Center(child: LoadingIndicator(value: progress?.toDouble())),
       ),
       errorBuilder: (context, child, _, _) => Scaffold(
         appBar: AppBar(leading: const BackButton()),
@@ -165,9 +163,7 @@ class MangaDexReaderWidget extends HookConsumerWidget {
       provider: _fetchChapterPagesProvider(chapter),
       loadingBuilder: (context, progress) => Scaffold(
         appBar: AppBar(leading: const BackButton()),
-        body: Center(
-          child: CircularProgressIndicator(value: progress?.toDouble()),
-        ),
+        body: Center(child: LoadingIndicator(value: progress?.toDouble())),
       ),
       errorBuilder: (context, child, _, _) => Scaffold(
         appBar: AppBar(leading: const BackButton()),
@@ -182,7 +178,7 @@ class MangaDexReaderWidget extends HookConsumerWidget {
         onHeaderPressed: onLinkPressed,
         externalUrl: chapter.attributes.externalUrl,
       ),
-      loadingWidget: const Center(child: CircularProgressIndicator()),
+      loadingWidget: const Center(child: LoadingIndicator()),
     );
   }
 }

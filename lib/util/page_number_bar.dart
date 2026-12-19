@@ -119,8 +119,9 @@ List<PageNumberSlot> pageNumberSlots({
 /// Material 3 has no pagination component, so the styling follows its
 /// selection patterns. Each page is a 40dp button in a 48dp slot (icon-button
 /// sizing). The selected page uses `secondaryContainer`/`onSecondaryContainer`
-/// (as segmented buttons and navigation indicators do) and, like Material 3
-/// Expressive toggle buttons, turns from round to square.
+/// (as segmented buttons and navigation indicators do) and turns from round to
+/// square, like Material 3 Expressive toggle buttons. The colors are set here
+/// because Expressive text buttons have no selected colors of their own.
 class PageNumberBar extends StatelessWidget {
   const PageNumberBar({
     super.key,
@@ -216,11 +217,9 @@ class _PageNumberButton extends StatelessWidget {
                 : colors.onSurfaceVariant,
             backgroundColor: selected ? colors.secondaryContainer : null,
             textStyle: theme.textTheme.labelLarge,
-            shape: selected
-                ? const RoundedRectangleBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(12.0)),
-                  )
-                : const CircleBorder(),
+            shapeVariant: selected
+                ? ButtonShapeVariant.square
+                : ButtonShapeVariant.round,
           ),
           child: Semantics(
             selected: selected,

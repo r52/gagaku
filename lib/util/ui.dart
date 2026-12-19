@@ -951,7 +951,7 @@ class ListSpinner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5.0),
-      child: Center(child: CircularProgressIndicator(value: progress)),
+      child: Center(child: LoadingIndicator(value: progress)),
     );
   }
 }
@@ -1055,7 +1055,7 @@ class SimpleFutureBuilder<T> extends HookWidget {
         return loadingBuilder!(context);
       }
 
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: LoadingIndicator());
     }
 
     return builder(context, future.data);
@@ -1096,33 +1096,28 @@ abstract final class CommonTextStyles {
   );
 }
 
-/// Opts the [IconButton]s in [child] into Material 3 Expressive styling.
-///
-/// The app theme stays on plain Material 3; only buttons wrapped here get the
-/// Expressive shapes, press morph, and selected-state shape change. Keep the
-/// wrapper tight around the button so unrelated icon buttons are unaffected.
-class ExpressiveIconButtonTheme extends StatelessWidget {
-  const ExpressiveIconButtonTheme({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButtonTheme(
-      data: IconButtonThemeData(
-        style: IconButtonTheme.of(context).style,
-        variant: StyleVariant.material3Expressive,
+extension ExpressiveButtons on ThemeData {
+  /// Opts every button type with a Material 3 Expressive style into it.
+  ///
+  /// Buttons then tighten their corners while pressed. An explicit
+  /// [ButtonStyle.shape] disables that, so prefer [ButtonStyle.shapeVariant].
+  ThemeData withExpressiveButtons() {
+    const variant = StyleVariant.material3Expressive;
+    return copyWith(
+      textButtonTheme: const TextButtonThemeData(variant: variant),
+      elevatedButtonTheme: const ElevatedButtonThemeData(variant: variant),
+      filledButtonTheme: const FilledButtonThemeData(variant: variant),
+      outlinedButtonTheme: const OutlinedButtonThemeData(variant: variant),
+      iconButtonTheme: const IconButtonThemeData(variant: variant),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        variant: variant,
       ),
-      child: child,
     );
   }
 }
 
 abstract final class Styles {
   /// Square-shaped icon button style.
-  ///
-  /// The square shape only applies under [ExpressiveIconButtonTheme]; plain
-  /// Material 3 icon buttons ignore [ButtonStyle.shapeVariant].
   ///
   /// Toggle buttons (`isSelected` non-null) should pass
   /// [selectedForegroundColor]: an ambient [IconTheme] color (such as the one
@@ -1159,9 +1154,7 @@ abstract final class Styles {
     backgroundColor: backgroundColor,
     textStyle: textStyle,
     padding: padding,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(6.0)),
-    ),
+    shapeVariant: ButtonShapeVariant.square,
   );
 
   static final coverArtGradientTween = Tween(

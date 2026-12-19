@@ -315,7 +315,7 @@ void main() {
 
       expect(find.text('tile 2'), findsOneWidget);
       expect(tester.getSize(find.byKey(pagedFooterKey)).width, 800);
-      expect(tester.getCenter(find.byType(CircularProgressIndicator)).dx, 400);
+      expect(tester.getCenter(find.byType(LoadingIndicator)).dx, 400);
       expect(
         tester.getTopLeft(find.byType(PagedProgressIndicator)).dy,
         greaterThanOrEqualTo(tester.getBottomLeft(find.text('tile 1')).dy),
