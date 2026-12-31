@@ -4,6 +4,7 @@ import 'package:gagaku/model/config.dart';
 import 'package:gagaku/model/model.dart';
 import 'package:gagaku/update_checker.dart';
 import 'package:gagaku/util/default_scroll_controller.dart';
+import 'package:gagaku/util/ui.dart';
 import 'package:gagaku/web/main.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -45,7 +46,7 @@ void main() {
               GoRoute(
                 path: path,
                 builder: (context, _) => ListView(
-                  controller: DefaultScrollController.maybeOf(context),
+                  controller: DefaultScrollController.of(context),
                   children: const [SizedBox(height: 5000)],
                 ),
               ),
@@ -88,11 +89,22 @@ void main() {
           ),
         )
         .position;
+    expect(find.byType(ScrollToTopFab), findsOneWidget);
     position.jumpTo(800);
     await tester.tap(
       find.descendant(of: bar, matching: find.byIcon(Icons.history)).first,
     );
     await tester.pumpAndSettle();
     expect(position.pixels, 0);
+
+    position.jumpTo(800);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    expect(position.pixels, 0);
+
+    router.go(GagakuRoute.extensionSaved);
+    await tester.pumpAndSettle();
+    expect(find.byType(ScrollToTopFab), findsNothing);
   });
 }

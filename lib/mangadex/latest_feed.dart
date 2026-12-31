@@ -21,12 +21,7 @@ class MangaDexGlobalFeedPage extends HookWidget {
         path: info.path!,
         scrollController: controller,
         restorationId: 'global_list_offset',
-        leading: [
-          PageSliverAppBar(
-            title: t.chapterFeed.latestUpdates,
-            controller: controller,
-          ),
-        ],
+        leading: [PageSliverAppBar(title: t.chapterFeed.latestUpdates)],
       ),
       floatingActionButton: ScrollToTopFab(controller: controller),
     );

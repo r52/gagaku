@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gagaku/i18n/strings.g.dart';
 import 'package:gagaku/mangadex/model/config.dart';
 import 'package:gagaku/mangadex/model/model.dart';
@@ -128,9 +127,7 @@ Future<FrontPageData> _fetchFrontPageData(Ref ref) async {
 }
 
 class MangaDexFrontPage extends StatelessWidget {
-  const MangaDexFrontPage({super.key, this.controller});
-
-  final ScrollController? controller;
+  const MangaDexFrontPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -145,20 +142,16 @@ class MangaDexFrontPage extends StatelessWidget {
           child: child!,
         ),
       ),
-      builder: (context, data) => _FrontPageWidget(
-        key: ValueKey('_FrontPageWidget'),
-        data: data,
-        controller: controller,
-      ),
+      builder: (context, data) =>
+          _FrontPageWidget(key: ValueKey('_FrontPageWidget'), data: data),
     );
   }
 }
 
-class _FrontPageWidget extends HookConsumerWidget {
-  const _FrontPageWidget({super.key, required this.data, this.controller});
+class _FrontPageWidget extends ConsumerWidget {
+  const _FrontPageWidget({super.key, required this.data});
 
   final FrontPageData data;
-  final ScrollController? controller;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -169,10 +162,7 @@ class _FrontPageWidget extends HookConsumerWidget {
     final staffPicks = _fetchCustomListMangaProvider(data.staffPicks);
     final seasonal = _fetchCustomListMangaProvider(data.seasonal);
 
-    final scrollController =
-        DefaultScrollController.maybeOf(context) ??
-        controller ??
-        useScrollController();
+    final scrollController = DefaultScrollController.of(context);
 
     final frontPageWidgets = [
       Center(child: Text(t.mangadex.popularNewTitles, style: style)),
@@ -236,7 +226,7 @@ class _FrontPageWidget extends HookConsumerWidget {
         scrollBehavior: const MouseTouchScrollBehavior(),
         controller: scrollController,
         slivers: [
-          MangaDexSliverAppBar(controller: scrollController),
+          const MangaDexSliverAppBar(),
           SliverList.separated(
             itemCount: frontPageWidgets.length,
             itemBuilder: (context, index) {

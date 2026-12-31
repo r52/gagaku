@@ -17,32 +17,25 @@ import 'package:riverpod/experimental/mutation.dart';
 enum _ListViewType { self, followed }
 
 class MangaDexListsPage extends StatelessWidget {
-  const MangaDexListsPage({super.key, this.controller});
-
-  final ScrollController? controller;
+  const MangaDexListsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MangaDexLoginWidget(
-      builder: (context) => MangaDexListsWidget(controller: controller),
+      builder: (context) => const MangaDexListsWidget(),
     );
   }
 }
 
 class MangaDexListsWidget extends HookConsumerWidget {
-  const MangaDexListsWidget({super.key, this.controller});
-
-  final ScrollController? controller;
+  const MangaDexListsWidget({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     final messenger = ScaffoldMessenger.of(context);
     final theme = Theme.of(context);
-    final scrollController =
-        DefaultScrollController.maybeOf(context) ??
-        controller ??
-        useScrollController();
+    final scrollController = DefaultScrollController.of(context);
     final view = useState(_ListViewType.self);
     final me = ref.watch(loggedUserProvider).value;
     final userGetNextPage = ref.watch(userListNextPageMutation(me?.id));
@@ -98,10 +91,7 @@ class MangaDexListsWidget extends HookConsumerWidget {
       return () => scrollController.removeListener(controllerAtEdge);
     }, [scrollController, me]);
 
-    final appbar = MangaDexSliverAppBar(
-      title: t.mangadex.myLists,
-      controller: scrollController,
-    );
+    final appbar = MangaDexSliverAppBar(title: t.mangadex.myLists);
 
     final leading = SliverAppBar(
       automaticallyImplyLeading: false,

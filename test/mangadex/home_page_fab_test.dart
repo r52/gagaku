@@ -58,7 +58,7 @@ class _PageState extends State<_Page> {
       Expanded(
         child: CustomScrollView(
           key: ValueKey(_view),
-          controller: DefaultScrollController.maybeOf(context),
+          controller: DefaultScrollController.of(context),
           slivers: const [SliverToBoxAdapter(child: SizedBox(height: 5000))],
         ),
       ),
@@ -70,6 +70,7 @@ Future<GoRouter> _pumpHome(
   WidgetTester tester,
   String location, {
   User? user = _user,
+  Widget page = const _Page(),
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -93,7 +94,7 @@ Future<GoRouter> _pumpHome(
               pageBuilder: (_, state) => CustomTransitionPage<void>(
                 key: state.pageKey,
                 transitionsBuilder: Styles.fadeThroughTransitionBuilder,
-                child: const _Page(),
+                child: page,
               ),
             ),
         ],
@@ -141,7 +142,7 @@ ScrollPosition _position(WidgetTester tester) => tester
     .position;
 
 void main() {
-  for (final path in [GagakuRoute.chapterfeed, GagakuRoute.history]) {
+  for (final path in ['/', GagakuRoute.chapterfeed, GagakuRoute.history]) {
     testWidgets('scroll-to-top button works on $path', (tester) async {
       await _pumpHome(tester, path);
       expect(find.byType(Scaffold), findsOneWidget);
@@ -192,6 +193,20 @@ void main() {
     expect(_fabVisible(tester), isFalse);
   });
 
+  testWidgets('tapping the current tab without a scroll view does nothing', (
+    tester,
+  ) async {
+    await _pumpHome(tester, GagakuRoute.library, page: const SizedBox());
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.collections),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('snackbars do not cover the button', (tester) async {
     await _pumpHome(tester, GagakuRoute.lists);
     final button = find.byType(FloatingActionButton);
@@ -214,7 +229,7 @@ void main() {
     final router = await _pumpHome(tester, GagakuRoute.lists);
     expect(find.text(t.mangadex.newList), findsOneWidget);
 
-    router.go('/');
+    router.go(GagakuRoute.library);
     await tester.pumpAndSettle();
     expect(find.byType(FloatingActionButton), findsNothing);
   });

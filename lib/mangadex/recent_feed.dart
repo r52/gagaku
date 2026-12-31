@@ -12,9 +12,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:paged_slivers/paged_slivers.dart';
 
 class MangaDexRecentFeedPage extends StatefulHookConsumerWidget {
-  const MangaDexRecentFeedPage({super.key, this.controller});
-
-  final ScrollController? controller;
+  const MangaDexRecentFeedPage({super.key});
 
   @override
   ConsumerState<ConsumerStatefulWidget> createState() =>
@@ -77,7 +75,7 @@ class _MangaDexRecentFeedPageState
   @override
   Widget build(BuildContext context) {
     final tr = context.t;
-    final ctrler = widget.controller ?? useScrollController();
+    final controller = useScrollController();
 
     return Scaffold(
       body: Center(
@@ -89,17 +87,13 @@ class _MangaDexRecentFeedPageState
           },
           child: MangaListWidget(
             physics: const AlwaysScrollableScrollPhysics(),
-            controller: ctrler,
-            leading: [
-              PageSliverAppBar(
-                title: tr.mangadex.recentlyAdded,
-                controller: ctrler,
-              ),
-            ],
+            controller: controller,
+            leading: [PageSliverAppBar(title: tr.mangadex.recentlyAdded)],
             children: [MangaListViewSliver(controller: _pagingController)],
           ),
         ),
       ),
+      floatingActionButton: ScrollToTopFab(controller: controller),
     );
   }
 }

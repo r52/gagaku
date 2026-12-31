@@ -229,18 +229,13 @@ class _ExtensionHomeActionMenu extends ConsumerWidget {
   }
 }
 
-class WebSourceFrontPage extends HookConsumerWidget {
-  const WebSourceFrontPage({super.key, this.controller});
-
-  final ScrollController? controller;
+class WebSourceFrontPage extends ConsumerWidget {
+  const WebSourceFrontPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = context.t;
-    final scrollController =
-        DefaultScrollController.maybeOf(context) ??
-        controller ??
-        useScrollController();
+    final scrollController = DefaultScrollController.of(context);
 
     final installed = ref.watch(
       installedSourcesProvider.select(
@@ -270,7 +265,7 @@ class WebSourceFrontPage extends HookConsumerWidget {
         scrollBehavior: const MouseTouchScrollBehavior(),
         controller: scrollController,
         slivers: [
-          WebSourceSliverAppBar(controller: scrollController),
+          const WebSourceSliverAppBar(),
           SliverAppBar(
             automaticallyImplyLeading: false,
             primary: false,
@@ -296,6 +291,7 @@ class WebSourceFrontPage extends HookConsumerWidget {
                 );
               },
             ),
+          const SliverFabSpacer(),
         ],
       ),
     );
@@ -638,7 +634,6 @@ class ExtensionHomeWidget extends HookConsumerWidget {
             slivers: [
               PageSliverAppBar(
                 title: source.name,
-                controller: controller,
                 actions: [
                   OverflowBar(
                     spacing: 0.0,
@@ -674,6 +669,7 @@ class ExtensionHomeWidget extends HookConsumerWidget {
           ),
         ),
       ),
+      floatingActionButton: ScrollToTopFab(controller: controller),
     );
   }
 }
@@ -723,12 +719,7 @@ class __DiscoverSectionPageState extends ConsumerState<_DiscoverSectionPage> {
           physics: const AlwaysScrollableScrollPhysics(),
           controller: controller,
           showToggle: false,
-          leading: [
-            PageSliverAppBar(
-              title: widget.section.title,
-              controller: controller,
-            ),
-          ],
+          leading: [PageSliverAppBar(title: widget.section.title)],
           children: [
             WebMangaListViewSliver(
               controller: _pagingController,
@@ -736,9 +727,11 @@ class __DiscoverSectionPageState extends ConsumerState<_DiscoverSectionPage> {
               showRemoveButton: false,
               showSearchButton: false,
             ),
+            const SliverFabSpacer(),
           ],
         ),
       ),
+      floatingActionButton: ScrollToTopFab(controller: controller),
     );
   }
 }

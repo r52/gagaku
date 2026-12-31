@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gagaku/app_navigation.dart';
 import 'package:gagaku/i18n/strings.g.dart';
 import 'package:gagaku/model/model.dart';
@@ -60,19 +59,7 @@ class WebSourceHomePage extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final selectedTab = _HomeTab.of(context);
     final tr = context.t;
-    final controllers = useRef<Map<_HomeTab, ScrollController>>({});
-    final activeController = controllers.value.putIfAbsent(
-      selectedTab,
-      () => ScrollController(),
-    );
-
-    useEffect(() {
-      return () {
-        for (final c in controllers.value.values) {
-          c.dispose();
-        }
-      };
-    }, []);
+    final scroll = useHomeTabScroll(selectedTab);
 
     void onDestination(int index) {
       final tab = _HomeTab.values[index];
@@ -80,11 +67,7 @@ class WebSourceHomePage extends HookConsumerWidget {
         tab.go(context);
         return;
       }
-      activeController.animateTo(
-        0.0,
-        duration: const Duration(milliseconds: 1000),
-        curve: Curves.easeOutCirc,
-      );
+      scroll.scrollToTop();
     }
 
     return AppNavigationScaffold(
@@ -93,8 +76,12 @@ class WebSourceHomePage extends HookConsumerWidget {
       destinations: [for (final tab in _HomeTab.values) tab.destination(tr)],
       selectedIndex: selectedTab.index,
       onDestinationSelected: onDestination,
+      // Favorites has its page controls at the bottom.
+      floatingActionButton: selectedTab == _HomeTab.favorites
+          ? null
+          : HomeScrollToTopFab(scroll: scroll),
       child: DefaultScrollController(
-        controller: activeController,
+        controller: scroll.controller,
         child: child,
       ),
     );

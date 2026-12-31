@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gagaku/i18n/strings.g.dart';
 import 'package:gagaku/util/default_scroll_controller.dart';
 import 'package:gagaku/util/ui.dart';
@@ -12,10 +11,8 @@ import 'package:gagaku/web/widgets.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
-class WebSourceUpdatesPage extends HookConsumerWidget {
-  const WebSourceUpdatesPage({super.key, this.controller});
-
-  final ScrollController? controller;
+class WebSourceUpdatesPage extends ConsumerWidget {
+  const WebSourceUpdatesPage({super.key});
 
   Future<void> _startUpdate(BuildContext context, WidgetRef ref) async {
     final tr = context.t;
@@ -33,16 +30,10 @@ class WebSourceUpdatesPage extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = context.t;
-    final scrollController =
-        DefaultScrollController.maybeOf(context) ??
-        controller ??
-        useScrollController();
+    final scrollController = DefaultScrollController.of(context);
     final feed = ref.watch(webUpdateFeedControllerProvider);
     final slivers = <Widget>[
-      WebSourceSliverAppBar(
-        title: tr.chapterFeed.latestUpdates,
-        controller: scrollController,
-      ),
+      WebSourceSliverAppBar(title: tr.chapterFeed.latestUpdates),
     ];
 
     switch (feed) {
@@ -115,7 +106,10 @@ class WebSourceUpdatesPage extends HookConsumerWidget {
               ),
             );
             if (items != null) {
-              slivers.add(_UpdateFeedItemsSliver(items: items));
+              slivers.addAll([
+                _UpdateFeedItemsSliver(items: items),
+                const SliverFabSpacer(),
+              ]);
             }
           case UpdateFeedIdle(:final items):
             if (items == null) {
@@ -137,7 +131,10 @@ class WebSourceUpdatesPage extends HookConsumerWidget {
                 ),
               );
             } else {
-              slivers.add(_UpdateFeedItemsSliver(items: items));
+              slivers.addAll([
+                _UpdateFeedItemsSliver(items: items),
+                const SliverFabSpacer(),
+              ]);
             }
         }
     }

@@ -61,9 +61,8 @@ class _MangaListView extends _$MangaListView {
 }
 
 class WebSourceSliverAppBar extends ConsumerWidget {
-  const WebSourceSliverAppBar({super.key, this.controller, this.title});
+  const WebSourceSliverAppBar({super.key, this.title});
 
-  final ScrollController? controller;
   final String? title;
 
   @override
@@ -74,7 +73,6 @@ class WebSourceSliverAppBar extends ConsumerWidget {
 
     return PageSliverAppBar(
       title: title ?? tr.webSources.text,
-      controller: controller,
       leading: AppNavigationScaffold.usesMenuButton(context)
           ? const AppNavigationButton()
           : null,
