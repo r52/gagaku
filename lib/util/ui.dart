@@ -1,5 +1,6 @@
 import 'package:animations/animations.dart';
 import 'package:gagaku/util/riverpod.dart';
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -172,7 +173,8 @@ class ScrollToTopFab extends StatelessWidget {
             (visibleCondition?.call() ?? true) &&
             position != null &&
             position.hasPixels &&
-            position.pixels > 0;
+            // A page that just fits can have a rounding error for a scroll range.
+            position.pixels > precisionErrorTolerance;
         return AnimatedScale(
           scale: visible ? 1.0 : 0.0,
           duration: const Duration(milliseconds: 200),
@@ -196,19 +198,28 @@ class ScrollToTopFab extends StatelessWidget {
   }
 }
 
-/// A pinned medium app bar for a scrolling page. Tapping the title scrolls
-/// [controller] back to the top.
+/// Bottom space that lets a page's last controls scroll clear of a
+/// [ScrollToTopFab].
+class SliverFabSpacer extends StatelessWidget {
+  const SliverFabSpacer({super.key});
+
+  @override
+  Widget build(BuildContext context) => SliverToBoxAdapter(
+    // The Scaffold also raises the button by the bottom inset.
+    child: SizedBox(height: 72.0 + MediaQuery.paddingOf(context).bottom),
+  );
+}
+
+/// A pinned medium app bar for a scrolling page.
 class PageSliverAppBar extends StatelessWidget {
   const PageSliverAppBar({
     super.key,
     required this.title,
-    this.controller,
     this.leading = const BackButton(),
     this.actions,
   });
 
   final String title;
-  final ScrollController? controller;
 
   /// Defaults to a back button. Pass null to show no leading widget.
   final Widget? leading;
@@ -220,18 +231,7 @@ class PageSliverAppBar extends StatelessWidget {
       pinned: true,
       automaticallyImplyLeading: false,
       leading: leading,
-      title: GestureDetector(
-        onTap: () {
-          final controller = this.controller;
-          if (controller == null || !controller.hasClients) return;
-          controller.animateTo(
-            0.0,
-            duration: const Duration(milliseconds: 1000),
-            curve: Curves.easeOutCirc,
-          );
-        },
-        child: Text(title),
-      ),
+      title: Text(title),
       actions: actions,
     );
   }

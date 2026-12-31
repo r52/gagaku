@@ -27,31 +27,24 @@ class LibraryViewType extends _$LibraryViewType {
 }
 
 class MangaDexLibraryPage extends StatelessWidget {
-  const MangaDexLibraryPage({super.key, this.controller});
-
-  final ScrollController? controller;
+  const MangaDexLibraryPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MangaDexLoginWidget(
-      builder: (context) => MangaDexLibraryWidget(controller: controller),
+      builder: (context) => const MangaDexLibraryWidget(),
     );
   }
 }
 
 class MangaDexLibraryWidget extends HookConsumerWidget {
-  const MangaDexLibraryWidget({super.key, this.controller});
-
-  final ScrollController? controller;
+  const MangaDexLibraryWidget({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     final me = ref.watch(loggedUserProvider).value;
-    final scrollController =
-        DefaultScrollController.maybeOf(context) ??
-        controller ??
-        useScrollController();
+    final scrollController = DefaultScrollController.of(context);
     final statuses = useMemoized(
       () => MangaReadingStatus.values.skip(1).toList(),
     );
@@ -78,7 +71,7 @@ class MangaDexLibraryWidget extends HookConsumerWidget {
       controller: scrollController,
       headerSliverBuilder: (context, innerBoxIsScrolled) {
         return [
-          MangaDexSliverAppBar(title: t.library, controller: scrollController),
+          MangaDexSliverAppBar(title: t.library),
           SliverOverlapAbsorber(
             handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
             sliver: SliverAppBar(

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gagaku/i18n/strings.g.dart';
 import 'package:gagaku/util/exception.dart';
+import 'package:gagaku/util/default_scroll_controller.dart';
 import 'package:gagaku/web/model/link_resolver.dart';
 import 'package:gagaku/web/model/model.dart';
 import 'package:gagaku/web/model/types.dart';
@@ -104,6 +105,8 @@ Future<void> _pumpFailure(
     extensionExists: (_) async => false,
     dio: dio,
   );
+  final controller = ScrollController();
+  addTearDown(controller.dispose);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -116,7 +119,12 @@ Future<void> _pumpFailure(
         ),
       ],
       child: TranslationProvider(
-        child: const MaterialApp(home: WebSourceUpdatesPage()),
+        child: MaterialApp(
+          home: DefaultScrollController(
+            controller: controller,
+            child: const WebSourceUpdatesPage(),
+          ),
+        ),
       ),
     ),
   );

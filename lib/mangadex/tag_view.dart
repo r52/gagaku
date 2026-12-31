@@ -189,7 +189,6 @@ class MangaDexTagViewWidget extends HookConsumerWidget {
               leading: [
                 PageSliverAppBar(
                   title: tag.attributes.name.get(tr.$meta.locale.languageCode),
-                  controller: scrollController,
                 ),
                 SliverList.separated(
                   itemCount: widgets.length,
@@ -215,11 +214,13 @@ class MangaDexTagViewWidget extends HookConsumerWidget {
                       },
                     ),
                   ),
+                const SliverFabSpacer(),
               ],
             ),
           ),
         ),
       ),
+      floatingActionButton: ScrollToTopFab(controller: scrollController),
     );
   }
 }

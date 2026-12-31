@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gagaku/util/riverpod.dart';
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gagaku/i18n/strings.g.dart';
 import 'package:gagaku/log.dart';
 import 'package:gagaku/mangadex/model/model.dart';
@@ -10,10 +9,8 @@ import 'package:gagaku/util/default_scroll_controller.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:paged_slivers/paged_slivers.dart';
 
-class MangaDexHistoryFeedPage extends StatefulHookConsumerWidget {
-  const MangaDexHistoryFeedPage({super.key, this.controller});
-
-  final ScrollController? controller;
+class MangaDexHistoryFeedPage extends ConsumerStatefulWidget {
+  const MangaDexHistoryFeedPage({super.key});
 
   @override
   ConsumerState<MangaDexHistoryFeedPage> createState() =>
@@ -67,10 +64,7 @@ class _MangaDexHistoryFeedState extends ConsumerState<MangaDexHistoryFeedPage> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final scrollController =
-        DefaultScrollController.maybeOf(context) ??
-        widget.controller ??
-        useScrollController();
+    final scrollController = DefaultScrollController.of(context);
 
     return ChapterFeedWidget(
       controller: _pagingController,
@@ -81,12 +75,7 @@ class _MangaDexHistoryFeedState extends ConsumerState<MangaDexHistoryFeedPage> {
       title: t.mangadex.localHistory,
       scrollController: scrollController,
       restorationId: 'history_list_offset',
-      leading: [
-        MangaDexSliverAppBar(
-          title: t.history.text,
-          controller: scrollController,
-        ),
-      ],
+      leading: [MangaDexSliverAppBar(title: t.history.text)],
     );
   }
 }

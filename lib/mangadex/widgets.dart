@@ -269,9 +269,8 @@ class _MangaDexSearchAnchorState extends ConsumerState<_MangaDexSearchAnchor> {
 }
 
 class MangaDexSliverAppBar extends StatelessWidget {
-  const MangaDexSliverAppBar({super.key, this.controller, this.title});
+  const MangaDexSliverAppBar({super.key, this.title});
 
-  final ScrollController? controller;
   final String? title;
 
   @override
@@ -390,7 +389,6 @@ class MangaDexSliverAppBar extends StatelessWidget {
 
     return PageSliverAppBar(
       title: title ?? 'MangaDex',
-      controller: controller,
       leading: AppNavigationScaffold.usesMenuButton(context)
           ? const AppNavigationButton()
           : null,

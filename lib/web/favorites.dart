@@ -16,17 +16,12 @@ import 'package:gagaku/web/widgets.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class WebSourceFavoritesPage extends HookConsumerWidget {
-  const WebSourceFavoritesPage({super.key, this.controller});
-
-  final ScrollController? controller;
+  const WebSourceFavoritesPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = context.t;
-    final scrollController =
-        DefaultScrollController.maybeOf(context) ??
-        controller ??
-        useScrollController();
+    final scrollController = DefaultScrollController.of(context);
 
     final categories = ref.watch(
       webFavoritesProvider.select((favorites) => favorites.lists),
@@ -43,10 +38,7 @@ class WebSourceFavoritesPage extends HookConsumerWidget {
       controller: scrollController,
       headerSliverBuilder: (context, innerBoxIsScrolled) {
         return [
-          WebSourceSliverAppBar(
-            title: tr.webSources.favorites,
-            controller: scrollController,
-          ),
+          WebSourceSliverAppBar(title: tr.webSources.favorites),
           SliverOverlapAbsorber(
             handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
             sliver: SliverAppBar(

@@ -14,9 +14,7 @@ import 'package:gagaku/web/widgets.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class WebSourceHistoryPage extends HookConsumerWidget {
-  const WebSourceHistoryPage({super.key, this.controller});
-
-  final ScrollController? controller;
+  const WebSourceHistoryPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -24,10 +22,7 @@ class WebSourceHistoryPage extends HookConsumerWidget {
     final resolver = ref.watch(webLinkResolverProvider);
     final cfg = ref.watch(webConfigProvider);
 
-    final scrollController =
-        DefaultScrollController.maybeOf(context) ??
-        controller ??
-        useScrollController();
+    final scrollController = DefaultScrollController.of(context);
     // final historyProvider = ref.watch(webSourceHistoryProvider);
 
     final query = useMemoized(() {
@@ -80,10 +75,7 @@ class WebSourceHistoryPage extends HookConsumerWidget {
       ],
     );
 
-    final appBar = WebSourceSliverAppBar(
-      title: tr.history.text,
-      controller: scrollController,
-    );
+    final appBar = WebSourceSliverAppBar(title: tr.history.text);
 
     return switch (stream.connectionState) {
       // AsyncValue(value: final history?) when history.list.isEmpty =>
@@ -184,6 +176,7 @@ class WebSourceHistoryPage extends HookConsumerWidget {
               showRemoveButton: true,
               showSearchButton: true,
             ),
+            const SliverFabSpacer(),
           ],
         ),
       // AsyncValue(:final error?, :final stackTrace?) =>

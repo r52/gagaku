@@ -11,36 +11,27 @@ import 'package:gagaku/util/ui.dart';
 enum _FeedViewType { chapters, manga }
 
 class MangaDexChapterFeedPage extends StatelessWidget {
-  const MangaDexChapterFeedPage({super.key, this.controller});
-
-  final ScrollController? controller;
+  const MangaDexChapterFeedPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MangaDexLoginWidget(
-      builder: (context) => MangaDexChapterFeedWidget(controller: controller),
+      builder: (context) => const MangaDexChapterFeedWidget(),
     );
   }
 }
 
 class MangaDexChapterFeedWidget extends HookWidget {
-  const MangaDexChapterFeedWidget({super.key, this.controller});
-  final ScrollController? controller;
+  const MangaDexChapterFeedWidget({super.key});
 
   @override
   Widget build(BuildContext context) {
     final tr = context.t;
-    final scrollController =
-        DefaultScrollController.maybeOf(context) ??
-        controller ??
-        useScrollController();
+    final scrollController = DefaultScrollController.of(context);
     final view = useState(_FeedViewType.chapters);
 
     final leading = <Widget>[
-      MangaDexSliverAppBar(
-        title: tr.mangadex.myFeed,
-        controller: scrollController,
-      ),
+      MangaDexSliverAppBar(title: tr.mangadex.myFeed),
       SliverAppBar(
         automaticallyImplyLeading: false,
         primary: false,

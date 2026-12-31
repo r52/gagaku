@@ -1,113 +1,100 @@
-// Copyright 2014 The Flutter Authors. All rights reserved.
-// Use of this source code is governed by a BSD-style license that can be
-// found in the LICENSE file.
-
-/// A clone of [PrimaryScrollController] in order to sidestep ModalRoute inheritance
-
-library;
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:gagaku/util/ui.dart';
 
-/// Associates a [ScrollController] with a subtree.
+/// Provides a home shell's [ScrollController] to the tab page below it.
+///
+/// Used instead of [PrimaryScrollController], which every route overrides with
+/// its own.
 class DefaultScrollController extends InheritedWidget {
-  /// Creates a widget that associates a [ScrollController] with a subtree.
   const DefaultScrollController({
     super.key,
-    required ScrollController this.controller,
+    required this.controller,
     required super.child,
   });
 
-  /// Creates a subtree without an associated [ScrollController].
-  const DefaultScrollController.none({super.key, required super.child})
-    : controller = null;
+  final ScrollController controller;
 
-  /// The [ScrollController] associated with the subtree.
-  ///
-  /// See also:
-  ///
-  ///  * [ScrollView.controller], which discusses the purpose of specifying a
-  ///    scroll controller.
-  final ScrollController? controller;
-
-  /// Returns true if this DefaultScrollController is configured to be
-  /// automatically inherited.
-  static bool shouldInherit(BuildContext context, Axis scrollDirection) {
-    final DefaultScrollController? result = context
-        .findAncestorWidgetOfExactType<DefaultScrollController>();
-    if (result == null) {
-      return false;
-    }
-
-    return true;
-  }
-
-  /// Returns the [ScrollController] most closely associated with the given
-  /// context.
-  ///
-  /// Returns null if there is no [ScrollController] associated with the given
-  /// context.
-  ///
-  /// Calling this method will create a dependency on the closest
-  /// [DefaultScrollController] in the [context], if there is one.
-  ///
-  /// See also:
-  ///
-  /// * [DefaultScrollController.of], which is similar to this method, but
-  ///   asserts if no [DefaultScrollController] ancestor is found.
-  static ScrollController? maybeOf(BuildContext context) {
-    final DefaultScrollController? result = context
-        .dependOnInheritedWidgetOfExactType<DefaultScrollController>();
-    return result?.controller;
-  }
-
-  /// Returns the [ScrollController] most closely associated with the given
-  /// context.
-  ///
-  /// If no ancestor is found, this method will assert in debug mode, and throw
-  /// an exception in release mode.
-  ///
-  /// Calling this method will create a dependency on the closest
-  /// [DefaultScrollController] in the [context].
-  ///
-  /// See also:
-  ///
-  /// * [DefaultScrollController.maybeOf], which is similar to this method, but
-  ///   returns null if no [DefaultScrollController] ancestor is found.
   static ScrollController of(BuildContext context) {
-    final ScrollController? controller = maybeOf(context);
-    assert(() {
-      if (controller == null) {
-        throw FlutterError(
-          'DefaultScrollController.of() was called with a context that does not contain a '
-          'DefaultScrollController widget.\n'
-          'No DefaultScrollController widget ancestor could be found starting from the '
-          'context that was passed to DefaultScrollController.of(). This can happen '
-          'because you are using a widget that looks for a DefaultScrollController '
-          'ancestor, but no such ancestor exists.\n'
-          'The context used was:\n'
-          '  $context',
-        );
-      }
-      return true;
-    }());
-    return controller!;
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<DefaultScrollController>();
+    assert(scope != null, 'No DefaultScrollController found above $context');
+    return scope!.controller;
   }
 
   @override
   bool updateShouldNotify(DefaultScrollController oldWidget) =>
       controller != oldWidget.controller;
+}
 
-  @override
-  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
-    super.debugFillProperties(properties);
-    properties.add(
-      DiagnosticsProperty<ScrollController>(
-        'controller',
-        controller,
-        ifNull: 'no controller',
-        showName: false,
-      ),
+/// The scroll state of a home shell's selected tab; see [useHomeTabScroll].
+class HomeTabScroll {
+  const HomeTabScroll._(this.controller, this._attachments);
+
+  final ScrollController controller;
+
+  /// Notifies when a scroll view attaches to or detaches from a tab.
+  final Listenable _attachments;
+
+  /// Does nothing while the tab shows no scroll view, such as when it is
+  /// loading or needs a login.
+  void scrollToTop() {
+    if (!controller.hasClients) return;
+    controller.animateTo(
+      0.0,
+      duration: const Duration(milliseconds: 1000),
+      curve: Curves.easeOutCirc,
     );
   }
+}
+
+/// Keeps one [ScrollController] per home shell tab and returns the one for
+/// [selectedTab].
+HomeTabScroll useHomeTabScroll<T>(T selectedTab) {
+  final context = useContext();
+  final controllers = useRef<Map<T, ScrollController>>({});
+  final attachments = useValueNotifier(0);
+
+  // Scroll views attach and detach while the tree is being built, and
+  // controllers don't notify about it.
+  void onAttachmentChanged(ScrollPosition _) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.mounted) attachments.value++;
+    });
+  }
+
+  useEffect(() {
+    return () {
+      for (final c in controllers.value.values) {
+        c.dispose();
+      }
+    };
+  }, []);
+
+  final controller = controllers.value.putIfAbsent(
+    selectedTab,
+    () => ScrollController(
+      onAttach: onAttachmentChanged,
+      onDetach: onAttachmentChanged,
+    ),
+  );
+  return HomeTabScroll._(controller, attachments);
+}
+
+/// A [ScrollToTopFab] for a home shell's selected tab.
+class HomeScrollToTopFab extends StatelessWidget {
+  const HomeScrollToTopFab({super.key, required this.scroll});
+
+  final HomeTabScroll scroll;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: scroll._attachments,
+    builder: (context, _) => ScrollToTopFab(
+      controller: scroll.controller,
+      // During a tab transition the outgoing page's scroll view is attached
+      // too, at an unrelated offset.
+      visibleCondition: () => scroll.controller.positions.length == 1,
+    ),
+  );
 }

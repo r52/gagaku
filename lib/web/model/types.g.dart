@@ -967,7 +967,7 @@ ChapterUpdatesCarouselItem _$ChapterUpdatesCarouselItemFromJson(
   Map<String, dynamic> json,
 ) => ChapterUpdatesCarouselItem(
   mangaId: json['mangaId'] as String,
-  chapterId: json['chapterId'] as String,
+  chapterId: const LenientStringParser().fromJson(json['chapterId'] as Object),
   imageUrl: json['imageUrl'] as String,
   title: json['title'] as String,
   subtitle: json['subtitle'] as String?,
@@ -985,7 +985,7 @@ Map<String, dynamic> _$ChapterUpdatesCarouselItemToJson(
   ChapterUpdatesCarouselItem instance,
 ) => <String, dynamic>{
   'mangaId': instance.mangaId,
-  'chapterId': instance.chapterId,
+  'chapterId': const LenientStringParser().toJson(instance.chapterId),
   'imageUrl': instance.imageUrl,
   'title': instance.title,
   'subtitle': instance.subtitle,

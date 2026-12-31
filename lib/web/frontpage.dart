@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gagaku/i18n/strings.g.dart';
+import 'package:gagaku/log.dart';
 import 'package:gagaku/routes.dart';
 import 'package:gagaku/util/default_scroll_controller.dart';
+import 'package:gagaku/util/exception.dart';
 import 'package:gagaku/util/ui.dart';
 import 'package:gagaku/web/cloudflare_resolution.dart';
 import 'package:gagaku/web/extension_browser.dart';
@@ -18,9 +20,11 @@ var _nextExtensionHomepageInstanceId = 1;
 String _extensionHomepageTimestamp() =>
     DateTime.now().toUtc().toIso8601String();
 
+typedef _SectionItems = AsyncValue<PagedResults<DiscoverSectionItem>>;
+
 typedef _ExtensionHomepageData = ({
   List<DiscoverSection> sections,
-  List<PagedResults<DiscoverSectionItem>> sectionItems,
+  List<_SectionItems> sectionItems,
 });
 
 class _ExtensionHomeCard extends ConsumerWidget {
@@ -229,18 +233,13 @@ class _ExtensionHomeActionMenu extends ConsumerWidget {
   }
 }
 
-class WebSourceFrontPage extends HookConsumerWidget {
-  const WebSourceFrontPage({super.key, this.controller});
-
-  final ScrollController? controller;
+class WebSourceFrontPage extends ConsumerWidget {
+  const WebSourceFrontPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = context.t;
-    final scrollController =
-        DefaultScrollController.maybeOf(context) ??
-        controller ??
-        useScrollController();
+    final scrollController = DefaultScrollController.of(context);
 
     final installed = ref.watch(
       installedSourcesProvider.select(
@@ -270,7 +269,7 @@ class WebSourceFrontPage extends HookConsumerWidget {
         scrollBehavior: const MouseTouchScrollBehavior(),
         controller: scrollController,
         slivers: [
-          WebSourceSliverAppBar(controller: scrollController),
+          const WebSourceSliverAppBar(),
           SliverAppBar(
             automaticallyImplyLeading: false,
             primary: false,
@@ -296,6 +295,7 @@ class WebSourceFrontPage extends HookConsumerWidget {
                 );
               },
             ),
+          const SliverFabSpacer(),
         ],
       ),
     );
@@ -385,6 +385,58 @@ class _ExtensionOperationError extends StatelessWidget {
   }
 }
 
+/// The error of a single homepage section, shown in place of its items.
+class _DiscoverSectionError extends StatelessWidget {
+  const _DiscoverSectionError({
+    required this.source,
+    required this.error,
+    required this.stackTrace,
+    required this.onRetry,
+    required this.onResolved,
+  });
+
+  final WebSourceInfo source;
+  final Object error;
+  final StackTrace stackTrace;
+  final VoidCallback onRetry;
+  final VoidCallback onResolved;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isCloudflareBypassError(error)) {
+      return _ExtensionOperationError(
+        source: source,
+        error: error,
+        stackTrace: stackTrace,
+        onRetry: onRetry,
+        onResolved: onResolved,
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 12.0,
+        children: [
+          Text(
+            '$error',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+          ),
+          OutlinedButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh),
+            label: Text(context.t.ui.retry),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class ExtensionHomeWidget extends HookConsumerWidget {
   final WebSourceInfo source;
 
@@ -457,7 +509,7 @@ class ExtensionHomeWidget extends HookConsumerWidget {
           'count=${sections.length}',
         );
 
-        final sectionItems = <PagedResults<DiscoverSectionItem>>[];
+        final sectionItems = <_SectionItems>[];
         for (final (index, section) in sections.indexed) {
           stage = 'section[$index:${section.id}]';
           debugPrint(
@@ -467,11 +519,29 @@ class ExtensionHomeWidget extends HookConsumerWidget {
             'index=$index '
             'section=${section.id}',
           );
-          final results = await notifier.getDiscoverSectionItems(section, null);
+          final PagedResults<DiscoverSectionItem> results;
+          try {
+            results = await notifier.getDiscoverSectionItems(section, null);
+          } catch (error, stackTrace) {
+            // A challenge blocks every section and needs a single solve, so it
+            // fails the whole page.
+            if (isCloudflareBypassError(error)) rethrow;
+            if (abandonIfStale()) {
+              return null;
+            }
+            logger.e(
+              'ExtensionHomepage(${source.id}) section failed '
+              'index=$index section=${section.id}',
+              error: error,
+              stackTrace: stackTrace,
+            );
+            sectionItems.add(AsyncError(error, stackTrace));
+            continue;
+          }
           if (abandonIfStale()) {
             return null;
           }
-          sectionItems.add(results);
+          sectionItems.add(AsyncData(results));
           debugPrint(
             'ExtensionHomepage(${source.id}) time='
             '${_extensionHomepageTimestamp()} section success '
@@ -504,6 +574,37 @@ class ExtensionHomeWidget extends HookConsumerWidget {
       }
     }, [source.id, refresh.value]);
     final homepageSnapshot = useFuture(homepageFuture, preserveState: false);
+
+    // Results of retried sections by index, replacing those of the same load.
+    final retriedNotifier = useValueNotifier(const <int, _SectionItems>{}, [
+      homepageFuture,
+    ]);
+    final retriedSections = useValueListenable(retriedNotifier);
+
+    Future<void> retrySection(int index, DiscoverSection section) async {
+      final loadId = activeLoadId.value;
+      retriedNotifier.value = {
+        ...retriedNotifier.value,
+        index: const AsyncLoading(),
+      };
+      final result = await AsyncValue.guard(
+        () => ref
+            .read(extensionSourceProvider(source.id).notifier)
+            .getDiscoverSectionItems(section, null),
+      );
+      // The notifier is replaced by each load and disposed with the page.
+      if (disposed.value || activeLoadId.value != loadId) return;
+      if (result case AsyncError(:final error, :final stackTrace)) {
+        logger.e(
+          'ExtensionHomepage(${source.id}) section retry failed '
+          'index=$index section=${section.id}',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+      retriedNotifier.value = {...retriedNotifier.value, index: result};
+    }
+
     final slivers = <Widget>[];
 
     if (homepageSnapshot.hasError) {
@@ -536,7 +637,29 @@ class ExtensionHomeWidget extends HookConsumerWidget {
     )) {
       final homepageWidgets = <Widget>[];
       for (final (idx, section) in sections.indexed) {
-        final sectionResults = sectionItems.elementAt(idx);
+        final PagedResults<DiscoverSectionItem> sectionResults;
+        switch (retriedSections[idx] ?? sectionItems[idx]) {
+          case AsyncData(:final value):
+            sectionResults = value;
+          case AsyncError(:final error, :final stackTrace):
+            homepageWidgets
+              ..add(Center(child: Text(section.title, style: style)))
+              ..add(
+                _DiscoverSectionError(
+                  source: source,
+                  error: error,
+                  stackTrace: stackTrace,
+                  onRetry: () => retrySection(idx, section),
+                  onResolved: () => refresh.value++,
+                ),
+              );
+            continue;
+          case AsyncLoading():
+            homepageWidgets
+              ..add(Center(child: Text(section.title, style: style)))
+              ..add(const Center(child: LoadingIndicator()));
+            continue;
+        }
         if (sectionResults.metadata != null) {
           homepageWidgets.add(
             TextButton.icon(
@@ -638,7 +761,6 @@ class ExtensionHomeWidget extends HookConsumerWidget {
             slivers: [
               PageSliverAppBar(
                 title: source.name,
-                controller: controller,
                 actions: [
                   OverflowBar(
                     spacing: 0.0,
@@ -674,6 +796,7 @@ class ExtensionHomeWidget extends HookConsumerWidget {
           ),
         ),
       ),
+      floatingActionButton: ScrollToTopFab(controller: controller),
     );
   }
 }
@@ -723,12 +846,7 @@ class __DiscoverSectionPageState extends ConsumerState<_DiscoverSectionPage> {
           physics: const AlwaysScrollableScrollPhysics(),
           controller: controller,
           showToggle: false,
-          leading: [
-            PageSliverAppBar(
-              title: widget.section.title,
-              controller: controller,
-            ),
-          ],
+          leading: [PageSliverAppBar(title: widget.section.title)],
           children: [
             WebMangaListViewSliver(
               controller: _pagingController,
@@ -736,9 +854,11 @@ class __DiscoverSectionPageState extends ConsumerState<_DiscoverSectionPage> {
               showRemoveButton: false,
               showSearchButton: false,
             ),
+            const SliverFabSpacer(),
           ],
         ),
       ),
+      floatingActionButton: ScrollToTopFab(controller: controller),
     );
   }
 }
