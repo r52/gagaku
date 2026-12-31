@@ -1082,10 +1082,10 @@ packages:
     description:
       path: "."
       ref: password
-      resolved-ref: b16eea15ece97b2f14481c4d0b4b490c393d607d
+      resolved-ref: "6650c636eff827dc374555bf9fdf467360b806cf"
       url: "https://github.com/r52/openid_client.git"
     source: git
-    version: "0.4.10+2"
+    version: "0.4.11"
   package_config:
     dependency: transitive
     description:
