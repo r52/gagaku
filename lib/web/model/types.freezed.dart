@@ -7642,11 +7642,11 @@ $SearchQueryCopyWith<$Res> get searchQuery {
 @JsonSerializable()
 
 class ChapterUpdatesCarouselItem implements DiscoverSectionItem {
-  const ChapterUpdatesCarouselItem({required this.mangaId, required this.chapterId, required this.imageUrl, required this.title, this.subtitle, @NullableTimestampSerializer() this.publishDate, this.metadata, @NullableContentRatingParser() this.contentRating,  String? $type}): $type = $type ?? 'chapterUpdatesCarouselItem';
+  const ChapterUpdatesCarouselItem({required this.mangaId, @LenientStringParser() required this.chapterId, required this.imageUrl, required this.title, this.subtitle, @NullableTimestampSerializer() this.publishDate, this.metadata, @NullableContentRatingParser() this.contentRating,  String? $type}): $type = $type ?? 'chapterUpdatesCarouselItem';
   factory ChapterUpdatesCarouselItem.fromJson(Map<String, dynamic> json) => _$ChapterUpdatesCarouselItemFromJson(json);
 
  final  String mangaId;
- final  String chapterId;
+@LenientStringParser() final  String chapterId;
  final  String imageUrl;
  final  String title;
  final  String? subtitle;
@@ -7693,7 +7693,7 @@ abstract mixin class $ChapterUpdatesCarouselItemCopyWith<$Res> implements $Disco
   factory $ChapterUpdatesCarouselItemCopyWith(ChapterUpdatesCarouselItem value, $Res Function(ChapterUpdatesCarouselItem) _then) = _$ChapterUpdatesCarouselItemCopyWithImpl;
 @override @useResult
 $Res call({
- String mangaId, String chapterId, String imageUrl, String title, String? subtitle,@NullableTimestampSerializer() DateTime? publishDate, dynamic metadata,@NullableContentRatingParser() ContentRating? contentRating
+ String mangaId,@LenientStringParser() String chapterId, String imageUrl, String title, String? subtitle,@NullableTimestampSerializer() DateTime? publishDate, dynamic metadata,@NullableContentRatingParser() ContentRating? contentRating
 });
 
 

@@ -451,6 +451,52 @@ void main() {
     });
   });
 
+  group('ChapterUpdatesCarouselItem chapterId', () {
+    const json = {
+      'type': 'chapterUpdatesCarouselItem',
+      'mangaId': 'fictional-1',
+      'title': 'Fictional Title',
+      'imageUrl': 'https://example.com/cover.jpg',
+    };
+
+    test('accepts numbers', () {
+      for (final (value, expected) in [
+        ('chapter-7', 'chapter-7'),
+        ('', ''),
+        (164, '164'),
+        (33.5, '33.5'),
+      ]) {
+        final item = DiscoverSectionItem.fromJson({
+          ...json,
+          'chapterId': value,
+        });
+        expect(
+          item,
+          isA<ChapterUpdatesCarouselItem>().having(
+            (e) => e.chapterId,
+            'chapterId',
+            expected,
+          ),
+        );
+        expect(item.toJson()['chapterId'], expected);
+      }
+    });
+
+    test('rejects missing and other values', () {
+      for (final bad in [
+        json,
+        {...json, 'chapterId': null},
+        {...json, 'chapterId': true},
+      ]) {
+        expect(
+          () => DiscoverSectionItem.fromJson(bad),
+          throwsA(isA<TypeError>()),
+          reason: '$bad',
+        );
+      }
+    });
+  });
+
   group('Paperback alpha 95 types', () {
     Map<String, dynamic> mangaInfoJson(List<Object> extras) => {
       'thumbnailUrl': 'https://example.com/cover.jpg',

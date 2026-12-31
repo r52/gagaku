@@ -1488,6 +1488,21 @@ abstract class DiscoverSection with _$DiscoverSection {
       _$DiscoverSectionFromJson(json);
 }
 
+/// Reads a string that some extensions send as a number.
+///
+/// Paperback types [ChapterUpdatesCarouselItem.chapterId] as a string, but
+/// MangaDot passes through a number from its API.
+class LenientStringParser implements JsonConverter<String, Object> {
+  const LenientStringParser();
+
+  @override
+  String fromJson(Object value) =>
+      value is num ? value.toString() : value as String;
+
+  @override
+  Object toJson(String value) => value;
+}
+
 @Freezed(unionKey: 'type')
 sealed class DiscoverSectionItem with _$DiscoverSectionItem {
   const factory DiscoverSectionItem.genresCarouselItem({
@@ -1499,7 +1514,7 @@ sealed class DiscoverSectionItem with _$DiscoverSectionItem {
 
   const factory DiscoverSectionItem.chapterUpdatesCarouselItem({
     required String mangaId,
-    required String chapterId,
+    @LenientStringParser() required String chapterId,
     required String imageUrl,
     required String title,
     String? subtitle,
