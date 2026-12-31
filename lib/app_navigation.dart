@@ -119,6 +119,7 @@ class AppNavigationScaffold extends ConsumerStatefulWidget {
     this.destinations = const [],
     this.selectedIndex,
     this.onDestinationSelected,
+    this.floatingActionButton,
     this.restorationId,
   });
 
@@ -127,6 +128,10 @@ class AppNavigationScaffold extends ConsumerStatefulWidget {
   final List<NavigationRailDestination> destinations;
   final int? selectedIndex;
   final ValueChanged<int>? onDestinationSelected;
+
+  /// Shown by the shell's own [Scaffold], so pages below need no nested one and
+  /// snackbars move the button instead of covering it.
+  final Widget? floatingActionButton;
   final String? restorationId;
 
   /// Whether root app bars below [context] need an [AppNavigationButton]
@@ -377,6 +382,16 @@ class _AppNavigationScaffoldState extends ConsumerState<AppNavigationScaffold>
                       ),
                     ),
                   ),
+                  floatingActionButton: switch (widget.floatingActionButton) {
+                    // Keyed by type so the Scaffold animates between
+                    // different buttons.
+                    final fab? => ExcludeFocus(
+                      key: ValueKey(fab.runtimeType),
+                      excluding: modalActive,
+                      child: fab,
+                    ),
+                    null => null,
+                  },
                   bottomNavigationBar:
                       compact && widget.destinations.length >= 2
                       ? NavigationBar(

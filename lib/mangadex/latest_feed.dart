@@ -28,6 +28,7 @@ class MangaDexGlobalFeedPage extends HookWidget {
           ),
         ],
       ),
+      floatingActionButton: ScrollToTopFab(controller: controller),
     );
   }
 }

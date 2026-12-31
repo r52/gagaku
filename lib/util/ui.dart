@@ -1,5 +1,6 @@
 import 'package:animations/animations.dart';
 import 'package:gagaku/util/riverpod.dart';
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -172,7 +173,8 @@ class ScrollToTopFab extends StatelessWidget {
             (visibleCondition?.call() ?? true) &&
             position != null &&
             position.hasPixels &&
-            position.pixels > 0;
+            // A page that just fits can have a rounding error for a scroll range.
+            position.pixels > precisionErrorTolerance;
         return AnimatedScale(
           scale: visible ? 1.0 : 0.0,
           duration: const Duration(milliseconds: 200),
