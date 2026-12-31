@@ -9,36 +9,60 @@ import 'package:gagaku/model/startup_section.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+/// The home shell's tabs, in navigation bar order.
+enum _HomeTab {
+  front(GagakuRoute.extension),
+  updates(GagakuRoute.extensionUpdates),
+  favorites(GagakuRoute.extensionSaved),
+  history(GagakuRoute.extensionHistory);
+
+  const _HomeTab(this.path);
+
+  final String path;
+
+  static _HomeTab of(BuildContext context) {
+    final path = GoRouterState.of(context).uri.path;
+    return values.firstWhere((tab) => tab.path == path, orElse: () => front);
+  }
+
+  void go(BuildContext context) => switch (this) {
+    front => const WebSourceFrontRoute().go(context),
+    updates => const WebSourceUpdatesRoute().go(context),
+    favorites => const WebSourceFavoritesRoute().go(context),
+    history => const WebSourceHistoryRoute().go(context),
+  };
+
+  NavigationRailDestination destination(Translations tr) {
+    final (icon, selectedIcon, label) = switch (this) {
+      front => (Icons.home_outlined, Icons.home, tr.webSources.home),
+      updates => (Icons.menu_book, null, tr.chapterFeed.latestUpdates),
+      favorites => (
+        Icons.favorite_border,
+        Icons.favorite,
+        tr.webSources.favorites,
+      ),
+      history => (Icons.history, null, tr.history.text),
+    };
+    return NavigationRailDestination(
+      icon: Icon(icon),
+      selectedIcon: Icon(selectedIcon ?? icon),
+      label: Text(label),
+    );
+  }
+}
+
 class WebSourceHomePage extends HookConsumerWidget {
   const WebSourceHomePage({super.key, required this.child});
 
   final Widget child;
 
-  static int _calculateSelectedIndex(BuildContext context) {
-    final route = GoRouterState.of(context).uri;
-    final path = route.path;
-
-    switch (path) {
-      case GagakuRoute.extension:
-        return 0;
-      case GagakuRoute.extensionUpdates:
-        return 1;
-      case GagakuRoute.extensionSaved:
-        return 2;
-      case GagakuRoute.extensionHistory:
-        return 3;
-      default:
-        return 0;
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final int selectedIndex = _calculateSelectedIndex(context);
+    final selectedTab = _HomeTab.of(context);
     final tr = context.t;
-    final controllers = useRef<Map<int, ScrollController>>({});
+    final controllers = useRef<Map<_HomeTab, ScrollController>>({});
     final activeController = controllers.value.putIfAbsent(
-      selectedIndex,
+      selectedTab,
       () => ScrollController(),
     );
 
@@ -50,59 +74,24 @@ class WebSourceHomePage extends HookConsumerWidget {
       };
     }, []);
 
-    void onDestination(int idx) {
-      if (idx == selectedIndex) {
-        activeController.animateTo(
-          0.0,
-          duration: const Duration(milliseconds: 1000),
-          curve: Curves.easeOutCirc,
-        );
+    void onDestination(int index) {
+      final tab = _HomeTab.values[index];
+      if (tab != selectedTab) {
+        tab.go(context);
         return;
       }
-      switch (idx) {
-        case 0:
-          const WebSourceFrontRoute().go(context);
-          break;
-        case 1:
-          const WebSourceUpdatesRoute().go(context);
-          break;
-        case 2:
-          const WebSourceFavoritesRoute().go(context);
-          break;
-        case 3:
-          const WebSourceHistoryRoute().go(context);
-          break;
-        default:
-          const WebSourceFrontRoute().go(context);
-      }
+      activeController.animateTo(
+        0.0,
+        duration: const Duration(milliseconds: 1000),
+        curve: Curves.easeOutCirc,
+      );
     }
-
-    final destinations = [
-      NavigationRailDestination(
-        icon: Icon(Icons.home_outlined),
-        selectedIcon: Icon(Icons.home),
-        label: Text(tr.webSources.home),
-      ),
-      NavigationRailDestination(
-        icon: Icon(Icons.menu_book),
-        label: Text(tr.chapterFeed.latestUpdates),
-      ),
-      NavigationRailDestination(
-        icon: Icon(Icons.favorite_border),
-        selectedIcon: Icon(Icons.favorite),
-        label: Text(tr.webSources.favorites),
-      ),
-      NavigationRailDestination(
-        icon: Icon(Icons.history),
-        label: Text(tr.history.text),
-      ),
-    ];
 
     return AppNavigationScaffold(
       section: StartupSection.webSources,
       restorationId: 'extension_home_restore',
-      destinations: destinations,
-      selectedIndex: selectedIndex,
+      destinations: [for (final tab in _HomeTab.values) tab.destination(tr)],
+      selectedIndex: selectedTab.index,
       onDestinationSelected: onDestination,
       child: DefaultScrollController(
         controller: activeController,
