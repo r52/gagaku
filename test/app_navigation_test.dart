@@ -795,4 +795,67 @@ void main() {
     await tester.pumpAndSettle();
     expect(selectedIndex, 1);
   });
+
+  for (final direction in TextDirection.values) {
+    for (final (width, inset) in [
+      (411.0, 0.0),
+      (800.0, 0.0),
+      (1300.0, 0.0),
+      (1300.0, 52.0),
+    ]) {
+      testWidgets('snackbars stay clear of the rail at ${width}dp with a '
+          '${inset}dp inset (${direction.name})', (tester) async {
+        final ltr = direction == TextDirection.ltr;
+        await _setWindow(
+          tester,
+          Size(width, 800),
+          padding: FakeViewPadding(
+            left: ltr ? inset : 0,
+            right: ltr ? 0 : inset,
+          ),
+        );
+        await _pumpApp(
+          tester,
+          MaterialApp(
+            home: Directionality(
+              textDirection: direction,
+              child: const AppNavigationScaffold(
+                section: StartupSection.webSources,
+                destinations: _destinations,
+                selectedIndex: 0,
+                child: _PersistentContent(),
+              ),
+            ),
+          ),
+        );
+        ScaffoldMessenger.of(
+          tester.element(find.byKey(const ValueKey('content'))),
+        ).showSnackBar(
+          const SnackBar(content: Text('message'), duration: Duration(days: 1)),
+        );
+        await tester.pumpAndSettle();
+
+        void expectSpan(double railWidth) {
+          final start = inset + railWidth;
+          final snackBar = tester.getRect(find.byType(SnackBar));
+          expect(snackBar.left, ltr ? start : 0);
+          expect(snackBar.right, ltr ? width : width - start);
+          if (railWidth == 0) return;
+          final rail = tester.getRect(find.byType(ListView));
+          expect(rail.overlaps(snackBar), isFalse);
+        }
+
+        if (width < 600) {
+          expectSpan(0);
+        } else if (width < 1240) {
+          expectSpan(96);
+        } else {
+          expectSpan(320);
+          await tester.tap(find.byTooltip(t.navigation.collapse));
+          await tester.pumpAndSettle();
+          expectSpan(96);
+        }
+      });
+    }
+  }
 }

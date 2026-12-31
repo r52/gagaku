@@ -355,62 +355,72 @@ class _AppNavigationScaffoldState extends ConsumerState<AppNavigationScaffold>
           child: Stack(
             children: [
               Positioned.fill(
-                child: Scaffold(
-                  restorationId: widget.restorationId,
-                  body: SafeArea(
+                // Paints the side insets, which the Scaffold does not cover.
+                child: ColoredBox(
+                  color: theme.scaffoldBackgroundColor,
+                  child: SafeArea(
                     // Horizontal system insets belong outside the rail width,
                     // not inside its icon hit targets (notched phone landscape).
                     top: false,
                     bottom: false,
                     child: AnimatedBuilder(
                       animation: _motion,
-                      child: ExcludeFocus(
-                        excluding: modalActive,
-                        // Isolate the shell route's blocking semantics so
-                        // persistent navigation remains accessible.
-                        child: Semantics(
-                          container: true,
-                          explicitChildNodes: true,
-                          child: widget.child,
-                        ),
-                      ),
+                      // The rail width is reserved around the Scaffold, not in
+                      // its body, so snackbars also stay clear of the rail.
                       builder: (context, content) => Padding(
                         padding: EdgeInsetsDirectional.only(
                           start: geometry().reserved,
                         ),
                         child: content,
                       ),
+                      child: Scaffold(
+                        restorationId: widget.restorationId,
+                        body: ExcludeFocus(
+                          excluding: modalActive,
+                          // Isolate the shell route's blocking semantics so
+                          // persistent navigation remains accessible.
+                          child: Semantics(
+                            container: true,
+                            explicitChildNodes: true,
+                            child: widget.child,
+                          ),
+                        ),
+                        floatingActionButton:
+                            switch (widget.floatingActionButton) {
+                              // Keyed by type so the Scaffold animates between
+                              // different buttons.
+                              final fab? => ExcludeFocus(
+                                key: ValueKey(fab.runtimeType),
+                                excluding: modalActive,
+                                child: fab,
+                              ),
+                              null => null,
+                            },
+                        bottomNavigationBar:
+                            compact && widget.destinations.length >= 2
+                            ? NavigationBar(
+                                height: 60,
+                                labelBehavior:
+                                    NavigationDestinationLabelBehavior
+                                        .onlyShowSelected,
+                                selectedIndex: widget.selectedIndex ?? 0,
+                                onDestinationSelected:
+                                    widget.onDestinationSelected,
+                                destinations: [
+                                  for (final destination in widget.destinations)
+                                    NavigationDestination(
+                                      icon: destination.icon,
+                                      selectedIcon: destination.selectedIcon,
+                                      label:
+                                          _labelText(destination.label) ?? '',
+                                      enabled: !destination.disabled,
+                                    ),
+                                ],
+                              )
+                            : null,
+                      ),
                     ),
                   ),
-                  floatingActionButton: switch (widget.floatingActionButton) {
-                    // Keyed by type so the Scaffold animates between
-                    // different buttons.
-                    final fab? => ExcludeFocus(
-                      key: ValueKey(fab.runtimeType),
-                      excluding: modalActive,
-                      child: fab,
-                    ),
-                    null => null,
-                  },
-                  bottomNavigationBar:
-                      compact && widget.destinations.length >= 2
-                      ? NavigationBar(
-                          height: 60,
-                          labelBehavior: NavigationDestinationLabelBehavior
-                              .onlyShowSelected,
-                          selectedIndex: widget.selectedIndex ?? 0,
-                          onDestinationSelected: widget.onDestinationSelected,
-                          destinations: [
-                            for (final destination in widget.destinations)
-                              NavigationDestination(
-                                icon: destination.icon,
-                                selectedIcon: destination.selectedIcon,
-                                label: _labelText(destination.label) ?? '',
-                                enabled: !destination.disabled,
-                              ),
-                          ],
-                        )
-                      : null,
                 ),
               ),
               Positioned.fill(
